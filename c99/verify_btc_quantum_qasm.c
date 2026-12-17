@@ -1,5 +1,5 @@
 /*
- * Independent Strict C99 Verifier for crypto-bitcoin-quantum-lean4 (v1.1.0)
+ * Independent Strict C99 Verifier for crypto-bitcoin-quantum-lean4 (v1.2.0)
  * Compile: cc -std=c99 -O2 -Wall -Wextra -Werror -o c99/verify_btc_quantum_qasm c99/verify_btc_quantum_qasm.c
  *
  * Directly parses and FUNCTIONALLY verifies ALL 42 executable OpenQASM 2.0 circuits:
@@ -958,45 +958,117 @@ static int match_gidney_uncomp(const QasmCircuit *c, int i, int *a, int *b, int 
 }
 
 /* Execute parsed QASM circuit via recognized Gidney blocks + X/CNOT, enforcing EVERY precondition */
-static int sim_gidney_qasm_circuit(const QasmCircuit *c, BitState1024 *st, const char *path) {
-    int i = 0;
+typedef struct {
+    int kind; /* 0=X, 1=CX, 2=AND_TD1, 3=AND_CMP, 4=UNCOMP */
+    int a, b, t, aux;
+} GidneyBlock;
+
+static int parse_gidney_blocks(const QasmCircuit *c, GidneyBlock *blocks, int max_blocks,
+                               int *nblocks_out, const char *path) {
+    int i = 0, nb = 0;
     while (i < c->nops) {
         int a, b, t, aux;
+        if (nb >= max_blocks) {
+            fprintf(stderr, "[FAIL] %s exceeded max Gidney blocks (%d)\n", path, max_blocks);
+            return 0;
+        }
         if (c->ops[i].kind == OP_X) {
-            bs_flip(st, c->ops[i].q0);
-            i += 1;
+            blocks[nb].kind = 0; blocks[nb].a = c->ops[i].q0;
+            blocks[nb].b = blocks[nb].t = blocks[nb].aux = -1;
+            nb++; i += 1;
         } else if (c->ops[i].kind == OP_CX) {
-            if (bs_get(st, c->ops[i].q0)) bs_flip(st, c->ops[i].q1);
-            i += 1;
+            blocks[nb].kind = 1; blocks[nb].a = c->ops[i].q0; blocks[nb].b = c->ops[i].q1;
+            blocks[nb].t = blocks[nb].aux = -1;
+            nb++; i += 1;
         } else if (match_gidney_and_td1(c, i, &a, &b, &t, &aux)) {
-            if (bs_get(st, t) != 0 || bs_get(st, aux) != 0) {
-                fprintf(stderr, "[FAIL] %s gidney_and_td1 precondition failed at op %d (t=%d aux=%d)\n",
-                        path, i, bs_get(st, t), bs_get(st, aux));
-                return 0;
-            }
-            if (bs_get(st, a) && bs_get(st, b)) bs_flip(st, t);
-            i += 17;
+            blocks[nb].kind = 2; blocks[nb].a = a; blocks[nb].b = b; blocks[nb].t = t; blocks[nb].aux = aux;
+            nb++; i += 17;
         } else if (match_gidney_and_compact(c, i, &a, &b, &t)) {
-            if (bs_get(st, t) != 0) {
-                fprintf(stderr, "[FAIL] %s gidney_and_compact precondition failed at op %d (t=%d)\n",
-                        path, i, bs_get(st, t));
-                return 0;
-            }
-            if (bs_get(st, a) && bs_get(st, b)) bs_flip(st, t);
-            i += 13;
+            blocks[nb].kind = 3; blocks[nb].a = a; blocks[nb].b = b; blocks[nb].t = t; blocks[nb].aux = -1;
+            nb++; i += 13;
         } else if (match_gidney_uncomp(c, i, &a, &b, &t)) {
-            int ab = bs_get(st, a) & bs_get(st, b);
-            if (bs_get(st, t) != ab) {
-                fprintf(stderr, "[FAIL] %s gidney_uncomp precondition failed at op %d (t=%d != a&b=%d)\n",
-                        path, i, bs_get(st, t), ab);
-                return 0;
-            }
-            if (ab) bs_flip(st, t);
-            i += 4;
+            blocks[nb].kind = 4; blocks[nb].a = a; blocks[nb].b = b; blocks[nb].t = t; blocks[nb].aux = -1;
+            nb++; i += 4;
         } else {
             fprintf(stderr, "[FAIL] %s unrecognized/corrupted gate pattern at op %d (kind=%d)\n",
                     path, i, (int)c->ops[i].kind);
             return 0;
+        }
+    }
+    *nblocks_out = nb;
+    return 1;
+}
+
+static int sim_gidney_qasm_circuit(const QasmCircuit *c, BitState1024 *st, const char *path) {
+    GidneyBlock blocks[4096];
+    int nb = 0;
+    if (!parse_gidney_blocks(c, blocks, 4096, &nb, path)) return 0;
+    for (int k = 0; k < nb; ++k) {
+        const GidneyBlock *g = &blocks[k];
+        if (g->kind == 0) {
+            bs_flip(st, g->a);
+        } else if (g->kind == 1) {
+            if (bs_get(st, g->a)) bs_flip(st, g->b);
+        } else if (g->kind == 2) {
+            if (bs_get(st, g->t) != 0 || bs_get(st, g->aux) != 0) {
+                fprintf(stderr, "[FAIL] %s gidney_and_td1 precondition failed at block %d (t=%d aux=%d)\n",
+                        path, k, bs_get(st, g->t), bs_get(st, g->aux));
+                return 0;
+            }
+            if (bs_get(st, g->a) && bs_get(st, g->b)) bs_flip(st, g->t);
+        } else if (g->kind == 3) {
+            if (bs_get(st, g->t) != 0) {
+                fprintf(stderr, "[FAIL] %s gidney_and_compact precondition failed at block %d (t=%d)\n",
+                        path, k, bs_get(st, g->t));
+                return 0;
+            }
+            if (bs_get(st, g->a) && bs_get(st, g->b)) bs_flip(st, g->t);
+        } else if (g->kind == 4) {
+            int ab = bs_get(st, g->a) & bs_get(st, g->b);
+            if (bs_get(st, g->t) != ab) {
+                fprintf(stderr, "[FAIL] %s gidney_uncomp precondition failed at block %d (t=%d != a&b=%d)\n",
+                        path, k, bs_get(st, g->t), ab);
+                return 0;
+            }
+            if (ab) bs_flip(st, g->t);
+        }
+    }
+    return 1;
+}
+
+/* Execute exact LIFO Bennett mirror inverse of a parsed Gidney circuit, enforcing every reversed precondition */
+static int sim_gidney_qasm_circuit_mirror_uncomp(const QasmCircuit *c, BitState1024 *st, const char *path) {
+    GidneyBlock blocks[4096];
+    int nb = 0;
+    if (!parse_gidney_blocks(c, blocks, 4096, &nb, path)) return 0;
+    for (int k = nb - 1; k >= 0; --k) {
+        const GidneyBlock *g = &blocks[k];
+        if (g->kind == 0) {
+            bs_flip(st, g->a);
+        } else if (g->kind == 1) {
+            if (bs_get(st, g->a)) bs_flip(st, g->b);
+        } else if (g->kind == 2) {
+            /* Inverse of andTd1(a,b,t,aux): aux must be 0, t must equal a&b, clear t to 0 */
+            int ab = bs_get(st, g->a) & bs_get(st, g->b);
+            if (bs_get(st, g->aux) != 0 || bs_get(st, g->t) != ab) {
+                fprintf(stderr, "[FAIL] %s mirror-uncomp(and_td1) failed at block %d\n", path, k);
+                return 0;
+            }
+            if (ab) bs_flip(st, g->t);
+        } else if (g->kind == 3) {
+            int ab = bs_get(st, g->a) & bs_get(st, g->b);
+            if (bs_get(st, g->t) != ab) {
+                fprintf(stderr, "[FAIL] %s mirror-uncomp(and_compact) failed at block %d\n", path, k);
+                return 0;
+            }
+            if (ab) bs_flip(st, g->t);
+        } else if (g->kind == 4) {
+            /* Inverse of uncomp(a,b,t): t must be 0, recompute t = a&b */
+            if (bs_get(st, g->t) != 0) {
+                fprintf(stderr, "[FAIL] %s mirror-uncomp(recompute) failed at block %d\n", path, k);
+                return 0;
+            }
+            if (bs_get(st, g->a) && bs_get(st, g->b)) bs_flip(st, g->t);
         }
     }
     return 1;
@@ -1147,31 +1219,41 @@ static int sha256_via_qasm_round(const char *path, const QasmCircuit *round_circ
         }
         uint32_t r[8];
         memcpy(r, H, sizeof(H));
+        BitState1024 round_states[64];
         for (int rnd = 0; rnd < 64; ++rnd) {
-            BitState1024 st;
-            bs_zero(&st);
-            for (int w = 0; w < 8; ++w) bs_write_u32(&st, 32 * w, r[w]);
-            bs_write_u32(&st, 256, SHA256_K_C99[rnd]);
-            bs_write_u32(&st, 288, W[rnd]);
-            if (!sim_gidney_qasm_circuit(round_circ, &st, path)) return 0;
+            BitState1024 *st = &round_states[rnd];
+            bs_zero(st);
+            for (int w = 0; w < 8; ++w) bs_write_u32(st, 32 * w, r[w]);
+            bs_write_u32(st, 256, SHA256_K_C99[rnd]);
+            bs_write_u32(st, 288, W[rnd]);
+            if (!sim_gidney_qasm_circuit(round_circ, st, path)) return 0;
             /* Assert all 10 input registers preserved & 0 leaked carry/aux ancillas q[768..925] */
             for (int w = 0; w < 8; ++w) {
-                if (bs_read_u32(&st, 32 * w) != r[w]) {
+                if (bs_read_u32(st, 32 * w) != r[w]) {
                     fprintf(stderr, "[FAIL] %s corrupted input word %d on round %d\n", path, w, rnd);
                     return 0;
                 }
             }
-            if (bs_read_u32(&st, 256) != SHA256_K_C99[rnd] || bs_read_u32(&st, 288) != W[rnd] ||
-                !bs_range_is_zero(&st, 768, 926)) {
+            if (bs_read_u32(st, 256) != SHA256_K_C99[rnd] || bs_read_u32(st, 288) != W[rnd] ||
+                !bs_range_is_zero(st, 768, 926)) {
                 fprintf(stderr, "[FAIL] %s leaked carry/aux ancilla on round %d\n", path, rnd);
                 return 0;
             }
-            uint32_t new_e = bs_read_u32(&st, 576);
-            uint32_t new_a = bs_read_u32(&st, 704);
+            uint32_t new_e = bs_read_u32(st, 576);
+            uint32_t new_a = bs_read_u32(st, 704);
             r[7] = r[6]; r[6] = r[5]; r[5] = r[4]; r[4] = new_e;
             r[3] = r[2]; r[2] = r[1]; r[1] = r[0]; r[0] = new_a;
         }
         for (int w = 0; w < 8; ++w) H[w] += r[w];
+        /* Exact LIFO Bennett mirror uncomputation: restore ALL 606 work+ancilla qubits q[320..925] to 0 across all 64 rounds! */
+        for (int rnd = 63; rnd >= 0; --rnd) {
+            BitState1024 *st = &round_states[rnd];
+            if (!sim_gidney_qasm_circuit_mirror_uncomp(round_circ, st, path)) return 0;
+            if (!bs_range_is_zero(st, 320, 926)) {
+                fprintf(stderr, "[FAIL] %s Bennett mirror uncompute failed to zero q[320..925] on round %d\n", path, rnd);
+                return 0;
+            }
+        }
     }
     for (int w = 0; w < 8; ++w) {
         out32[4*w]     = (uint8_t)((H[w] >> 24) & 0xFFu);
@@ -1242,7 +1324,7 @@ int main(int argc, char **argv) {
         return verify_sha256_round_64rounds_full(argv[2]) ? 0 : 1;
     }
 
-    printf("=== Independent Strict C99 OpenQASM 2.0 & Z[omega][1/2] Verifier (v1.1.0) ===\n");
+    printf("=== Independent Strict C99 OpenQASM 2.0 & Z[omega][1/2] Verifier (v1.2.0) ===\n");
 
     struct { const char *path; const char *map; int inv; int cnot; int qd; } lin_tests[20] = {
         {"qasm/linear/sha256_big_sigma0_min_cnot.qasm", "Sigma0", 0, 87, 37},
@@ -1330,7 +1412,8 @@ int main(int argc, char **argv) {
     printf("       - gidney_mod32_adder_td1 (W=96) & compact (W=95): 1,034 additions each, 0 leaked ancillas\n");
     printf("       - gidney_mod32_csa_td1 (W=190) & compact (W=159): 260 triples each, 0 leaked ancillas\n");
     printf("       - sha256_round_csa_td1 (W=926, T=1248, TD=36, CX=5658, M=62, D=594/834/897):\n");
-    printf("         64-round NIST 'abc' AND 192-round Bitcoin Genesis SHA256d EXACT BIT-FOR-BIT MATCH!\n");
+    printf("         64-round NIST 'abc' AND 192-round Bitcoin Genesis SHA256d EXACT BIT-FOR-BIT MATCH\n");
+    printf("         + FULL LIFO BENNETT MIRROR UNCOMPUTATION (q[320..925] == 0 across all 64/192 rounds)!\n");
     printf("[PASS] ALL 42/42 OpenQASM 2.0 CIRCUITS FUNCTIONALLY VERIFIED BY STRICT C99!\n");
     return 0;
 }

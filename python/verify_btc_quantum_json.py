@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent Strictly Zero-Float Python 3 Verifier for crypto-bitcoin-quantum-lean4 (v1.1.0).
+Independent Strictly Zero-Float Python 3 Verifier for crypto-bitcoin-quantum-lean4 (v1.2.0).
 
 Uses ONLY int and fractions.Fraction (AST-verified zero float literals, zero '/'
 true-division operators, and zero float() calls in this script!).
@@ -520,8 +520,118 @@ def verify_large_qasm_functional_py(root: pathlib.Path) -> None:
             if (out & 0xFFFFFFFF) != a or ((out >> 32) & 0xFFFFFFFF) != ((a + b) & 0xFFFFFFFF) or (out >> 64) != 0:
                 raise AssertionError(f"{fname} functional mismatch")
 
-    # 2. Full 64-round SHA-256 through actual 926-qubit sha256_round_csa_td1.qasm
+    # 2. Exact 2,912-op gate-for-gate sync: Lean sha256RoundCsaTd1Ops <-> qasm/gadgets/sha256_round_csa_td1.qasm
     round_ops = parse_ops(root.joinpath("qasm", "gadgets", "sha256_round_csa_td1.qasm"))
+    s0g, s0p = parse_lean_linear(root.joinpath("BtcQuantum", "Records", "BigSigma0.lean"), "minDepthGates", "minDepthPerm")
+    s1g, s1p = parse_lean_linear(root.joinpath("BtcQuantum", "Records", "BigSigma1.lean"), "minDepthGates", "minDepthPerm")
+
+    def lean_emit_csa32(x_off: int, y_off: int, z_off: int, s_off: int, c_off: int, aux_off: int, z_perm: list[int] | None) -> list[tuple]:
+        out: list[tuple] = []
+        for idx in range(31):
+            zw = z_off + (z_perm[idx] if z_perm is not None else idx)
+            out.extend([
+                ("cx", x_off + idx, y_off + idx),
+                ("cx", x_off + idx, zw),
+                ("and_td1", y_off + idx, zw, c_off + idx + 1, aux_off + idx),
+                ("cx", x_off + idx, c_off + idx + 1),
+                ("cx", x_off + idx, zw),
+                ("cx", x_off + idx, y_off + idx),
+            ])
+        for idx in range(32):
+            zw = z_off + (z_perm[idx] if z_perm is not None else idx)
+            out.extend([
+                ("cx", x_off + idx, s_off + idx),
+                ("cx", y_off + idx, s_off + idx),
+                ("cx", zw, s_off + idx),
+            ])
+        return out
+
+    def lean_emit_cpa32(a_off: int, b_off: int, c_off: int, aux_w: int) -> list[tuple]:
+        out: list[tuple] = [("and_td1", a_off, b_off, c_off, aux_w)]
+        for j in range(30):
+            idx = j + 1
+            out.extend([
+                ("cx", c_off + idx - 1, a_off + idx),
+                ("cx", c_off + idx - 1, b_off + idx),
+                ("and_td1", a_off + idx, b_off + idx, c_off + idx, aux_w),
+                ("cx", c_off + idx - 1, c_off + idx),
+            ])
+        out.extend([("cx", a_off + 31, b_off + 31), ("cx", c_off + 30, b_off + 31)])
+        for j in reversed(range(30)):
+            idx = j + 1
+            out.extend([
+                ("cx", c_off + idx - 1, c_off + idx),
+                ("uncomp", a_off + idx, b_off + idx, c_off + idx),
+                ("cx", c_off + idx - 1, a_off + idx),
+                ("cx", a_off + idx, b_off + idx),
+            ])
+        out.extend([("uncomp", a_off, b_off, c_off), ("cx", a_off, b_off)])
+        return out
+
+    lean_ch_maj: list[tuple] = []
+    for idx in range(32):
+        lean_ch_maj.extend([
+            ("cx", 192 + idx, 160 + idx),
+            ("and_td1", 128 + idx, 160 + idx, 320 + idx, 830 + idx),
+            ("cx", 192 + idx, 160 + idx),
+            ("cx", 192 + idx, 320 + idx),
+            ("cx", idx, 32 + idx),
+            ("cx", idx, 64 + idx),
+            ("and_td1", 32 + idx, 64 + idx, 352 + idx, 862 + idx),
+            ("cx", idx, 352 + idx),
+            ("cx", idx, 64 + idx),
+            ("cx", idx, 32 + idx),
+        ])
+    lean_round_ops = (
+        lean_ch_maj
+        + [("cx", 128 + c, 128 + t) for c, t in s1g]
+        + [("cx", c, t) for c, t in s0g]
+        + lean_emit_csa32(224, 256, 288, 384, 416, 894, None)
+        + lean_emit_csa32(384, 416, 128, 448, 480, 894, s1p)
+        + [("cx", 128 + c, 128 + t) for c, t in reversed(s1g)]
+        + lean_emit_csa32(448, 480, 320, 512, 544, 894, None)
+        + lean_emit_csa32(512, 544, 0, 640, 672, 862, s0p)
+        + [("cx", c, t) for c, t in reversed(s0g)]
+        + lean_emit_csa32(640, 672, 352, 704, 736, 894, None)
+        + lean_emit_csa32(512, 544, 96, 576, 608, 830, None)
+        + lean_emit_cpa32(608, 576, 768, 830)
+        + lean_emit_cpa32(736, 704, 799, 862)
+    )
+    if len(round_ops) != 2912 or round_ops != lean_round_ops:
+        raise AssertionError(
+            f"sha256_round_csa_td1.qasm ({len(round_ops)} ops) != Lean sha256RoundCsaTd1Ops ({len(lean_round_ops)} ops)"
+        )
+
+    def sim_mirror_uncomp(ops: list[tuple], state: int) -> int:
+        s = state
+        for op in reversed(ops):
+            k = op[0]
+            if k == "x":
+                s ^= (1 << op[1])
+            elif k == "cx":
+                if (s >> op[1]) & 1:
+                    s ^= (1 << op[2])
+            elif k == "and_td1":
+                _, a, b, t, aux = op
+                ab = ((s >> a) & 1) & ((s >> b) & 1)
+                if ((s >> aux) & 1) != 0 or ((s >> t) & 1) != ab:
+                    raise AssertionError("mirror uncomp(and_td1) precondition failed")
+                if ab:
+                    s ^= (1 << t)
+            elif k == "and_cmp":
+                _, a, b, t = op
+                ab = ((s >> a) & 1) & ((s >> b) & 1)
+                if ((s >> t) & 1) != ab:
+                    raise AssertionError("mirror uncomp(and_cmp) precondition failed")
+                if ab:
+                    s ^= (1 << t)
+            elif k == "uncomp":
+                _, a, b, t = op
+                if ((s >> t) & 1) != 0:
+                    raise AssertionError("mirror uncomp(recompute) precondition failed")
+                if ((s >> a) & 1) and ((s >> b) & 1):
+                    s ^= (1 << t)
+        return s
     sha_k = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
         0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -556,6 +666,9 @@ def verify_large_qasm_functional_py(root: pathlib.Path) -> None:
                 out = sim(round_ops, init)
                 if (out & ((1 << 320) - 1)) != init or (out >> 768) != 0:
                     raise AssertionError(f"sha256_round_csa_td1 corrupted inputs or leaked ancillas on round {rnd}")
+                uncomp = sim_mirror_uncomp(round_ops, out)
+                if uncomp != init:
+                    raise AssertionError(f"sha256_round_csa_td1 Bennett mirror uncompute failed on round {rnd}")
                 new_e = (out >> 576) & 0xFFFFFFFF
                 new_a = (out >> 704) & 0xFFFFFFFF
                 r = [new_a, r[0], r[1], r[2], new_e, r[4], r[5], r[6]]
@@ -613,6 +726,12 @@ def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, ql
         (r"949,488,118,409,084,645,196,998", "Machin-certified exact Grover HASH160 queries floor((pi/4)*2^80)"),
         (r"127\.79", "Grover PoW 127.79 years/block"),
         (r"85\.4\\%", "10-minute mempool 85.4% factory share"),
+        # v1.2.0 universal formalization milestones
+        (r"221", "v1.2.0 221 audited theorems"),
+        (r"394,880", "2-compression SHA256d 2x Bennett mirror T-count"),
+        (r"9,340", "2-compression SHA256d 2x Bennett mirror T-depth"),
+        (r"2\^\{320\}", "Universal 2^320 input certification"),
+        (r"2\^\{512\}", "Universal 2^512 block Grover oracle certification"),
     ]
 
     for pat, label in required_rows:

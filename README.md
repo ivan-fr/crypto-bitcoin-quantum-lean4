@@ -1,8 +1,8 @@
-# Pure-Kernel Lean 4 Certification of Bitcoin Quantum Circuits (`v1.1.0`)
+# Pure-Kernel Lean 4 Certification of Bitcoin Quantum Circuits (`v1.2.0`)
 
 **Author:** Ivan Bešević (Independent Researcher, ORCID: [0009-0004-4124-1465](https://orcid.org/0009-0004-4124-1465))  
 **Contact:** `b.ivan.fr@gmail.com`  
-**Toolchain:** Pure-Kernel Lean 4.37.0 (**zero Mathlib**, **193/193 audited theorems**, strictly standard Lean axioms `[propext, Classical.choice, Quot.sound]`)
+**Toolchain:** Pure-Kernel Lean 4.37.0 (**zero Mathlib**, **221/221 audited theorems**, strictly standard Lean axioms `[propext, Classical.choice, Quot.sound]`)
 
 ---
 
@@ -18,12 +18,12 @@
    - **Bitcoin `SHA256d` (2 blocks):** **`39,168` CNOTs** vs. `113,312` for PLU (**−74,144 CNOTs saved**).
    - *Scope note:* Min-CNOT and Min-Depth are distinct Pareto circuit variants; global optimality over $\mathrm{GL}(32, \mathbb{F}_2)$ is not proved, and 2026 synthesis tools such as **LOWER** (Dec 10, 2026, `opencryptology.org`) remain open comparative benchmarks.
 
-2. **Target B — End-to-End Exact $\mathbb{Z}[\omega][1/2]$ and Functional Verification of `SHA-256` & `RIPEMD-160` Circuits (`BtcQuantum/QuantumSemantics.lean`, `BtcQuantum/LargeCircuitFunctional.lean`, `BtcQuantum/BitcoinHashes.lean`):**
+2. **Target B — Universal $\mathbb{Z}[\omega][1/2]$ Concrete 926-Qubit `SHA-256` Round & Complete 64-Round / `SHA256d` Grover Phase Oracles (`BtcQuantum/QuantumSemantics.lean`, `BtcQuantum/LargeCircuitFunctional.lean`, `BtcQuantum/UniversalSha256Oracle.lean`, `BtcQuantum/BitcoinHashes.lean`):**
    - Exact cyclotomic ring $\mathbb{Z}[\omega][1/2]$ ($\omega = e^{i\pi/4}$, $1/\sqrt{2} = (\omega - \omega^3)/2$, zero floats) certifying Gidney's `4 T` logical-AND and explicit measurement-based `0 T` uncomputation (exact Born probability $P(0) = P(1) = 1/2$ and phase-free restoration on both measurement branches) for `SHA-256` `Ch` & `Maj`, `RIPEMD-160` `F0..F4`, and **all `256 × 8 = 2,048` dynamic branches** of 12-qubit `gidney_mod4_adder_td1`.
-   - **Universal Compositional $\mathbb{Z}[\omega][1/2]$ Soundness (`gidney_compositional_soundness`):** lifts exact single-gadget proofs to arbitrary finite Gidney circuits across all $2^m$ measurement branches.
-   - **Universal $n$-Bit Gidney Ripple-Carry Modular Adder Induction (`gidney_ripple_adder_universal`):** formally certifies BOTH 96-qubit `gidney_mod32_adder_td1` and 95-qubit `gidney_mod32_adder_compact` across all $2^{64}$ 32-bit input pairs with zero leaked carry/aux ancillas, alongside universal 32-bit `Ch`, `Maj`, CSA, and 6-CSA+2-CPA round identities.
-   - **Full 926-qubit `SHA-256` round (`qasm/gadgets/sha256_round_csa_td1.qasm`):** embeds our certified 0-ancilla Min-Depth $\Sigma_0$/$\Sigma_1$ circuits + reversed-CNOT inverses (`W = 926`, `T = 1,248`, `TD = 36`, `CNOT = 5,658`, `Meas = 62`, DAG depths `594 / 834 / 897`), executed in Lean's kernel on NIST `"abc"` and Bitcoin Genesis Round 0 (certified over all $2^{62}$ branches) and chained across all 64/192 rounds in C99, Julia, and Python to match NIST `"abc"` and Bitcoin's Genesis Block `SHA256d` bit-for-bit with zero leaked ancillas.
-   - Full 64-round 1-block `SHA-256` rollup: **`98,720 T`, `T-depth = 2,335`** (`30.1×` shallower than Amy et al. 2016 `70,400`, `6.90×` shallower than Lee et al. 2021 `16,121` — trading higher CSA ancilla width vs. Lee et al.'s `768`-qubit layout; `4,670` under `2×` mirror uncompute); Bitcoin `HASH160` = **`195,704 T`, `T-depth = 7,551`**.
+   - **Universal Compositional $\mathbb{Z}[\omega][1/2]$ Soundness (`gidney_compositional_soundness`) & Wire-Embedded Concrete Gate-List Proofs (`runBitmask_frame`, `runBitmask_embed`):** universally certify 96-qubit `gidney_mod32_adder_td1` and 95-qubit `gidney_mod32_adder_compact` across all $2^{64}$ 32-bit input pairs, plus concrete 32-bit `Ch`, `Maj`, and `CSA` gate lists at arbitrary disjoint wire offsets.
+   - **Universal Certification of the Concrete 926-Qubit `sha256_round_csa_td1` Circuit (`sha256_round_csa_td1_concrete_universal`, `sha256_round_csa_td1_quantum_universal_all_2pow320_x_2pow62`):** embeds our certified 0-ancilla Min-Depth $\Sigma_0$/$\Sigma_1$ circuits + reversed-CNOT inverses (`W = 926`, `T = 1,248`, `TD = 36`, `CNOT = 5,658`, `Meas = 62`, DAG depths `594 / 834 / 897`), synced gate-for-gate across all 2,912 `GidneyOp`s with `qasm/gadgets/sha256_round_csa_td1.qasm`, and **universally proved in Lean 4's kernel for ALL $2^{320}$ inputs $\times$ ALL $2^{62}$ measurement branches (`2^382` pairs)** with exact Born probability $2^{-62}$ per branch, exact $+1$ phase, exact FIPS 180-4 `new_a`/`new_e`, and zero leaked ancillas!
+   - **Universal Reversible 64-Round `SHA-256` & Bitcoin `SHA256d` Grover Phase Oracles (`grover_sha256_phase_oracle_universal`, `grover_bitcoin_sha256d_midstate_oracle_universal`, `grover_bitcoin_sha256d_oracle_universal`):** chains 0-ancilla `σ₀`/`σ₁` message-schedule expansion, 64/192 concrete 926-qubit `sha256RoundCsaTd1Ops` rounds, Davies–Meyer feedforward, and exact LIFO Bennett mirror uncomputation to prove exact phase kickback and **100% disentanglement & zero-restoration of EVERY intermediate register** over $\mathbb{Z}[\omega][1/2]$ superpositions for all $2^{512}$ blocks and all $2^{640}$ 80-byte Bitcoin headers (re-verified live in C99, Julia, and Python on NIST `"abc"` and Bitcoin Genesis `SHA256d`).
+   - Full 64-round 1-block `SHA-256` rollup: **`98,720 T`, `T-depth = 2,335`** (`30.1×` shallower than Amy et al. 2016 `70,400`, `6.90×` shallower than Lee et al. 2021 `16,121` — trading higher CSA ancilla width vs. Lee et al.'s `768`-qubit layout; `197,440 T` / `4,670` under `2×` Bennett mirror uncompute); 2-compression fixed-midstate `SHA256d`: `197,440 T` / `4,670` (`0-T` uncompute) or **`394,880 T` / `9,340`** (`2×` Bennett mirror); Bitcoin `HASH160` = **`195,704 T`, `T-depth = 7,551`**.
    - Pure-kernel verification of NIST FIPS 180-4 vectors, **Bitcoin Genesis Block `SHA256d`** (`000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f`), and **Satoshi's Genesis Pubkey `HASH160`** (`62e907b15cbf27d5425399ebf6f0fb50ebb88f18`).
 
 3. **Target C — Canonical-NAF `secp256k1` Modular Arithmetic (`BtcQuantum/Secp256k1NAF.lean`):**
@@ -43,7 +43,7 @@
 ## Quick Verification Commands
 
 ```bash
-# 1. Pure-Kernel Lean 4.37.0 build & 193-theorem axiom audit
+# 1. Pure-Kernel Lean 4.37.0 build & 221-theorem axiom audit
 lake build
 lake env lean BtcQuantum/Audit.lean
 
@@ -65,17 +65,18 @@ python3 python/test_python_negative.py
 ## Repository Structure
 
 ```text
-├── BtcQuantum/                   # Pure-kernel Lean 4.37.0 library (zero Mathlib, 193 audited theorems)
+├── BtcQuantum/                   # Pure-kernel Lean 4.37.0 library (zero Mathlib, 221 audited theorems)
 │   ├── Linear32.lean             # BitVec 32 CNOT semantics, true quantum DAG depth, basis extensionality
 │   ├── Records/                  # All 20 certified 0-ancilla SHA-256 linear circuits (Σ0, Σ1, σ0, σ1 + inv)
 │   ├── Sha256LinearRecords.lean  # 64-round SHA-256 & SHA256d CNOT/depth dominance theorems
 │   ├── QuantumSemantics.lean     # Exact Z[omega][1/2] semantics, Born-1/2 proofs, 256×8 mod-4 adder, rollups
 │   ├── LargeCircuitFunctional.lean # Compositional Z[omega][1/2] soundness, ∀ n-bit adder, ∀ CSA, 926-q round
+│   ├── UniversalSha256Oracle.lean  # Concrete 926-q ∀ 2^320 × 2^62 proof & 64-rnd/SHA256d Bennett Grover oracles
 │   ├── BitcoinHashes.lean        # Pure-kernel FIPS 180-4 SHA-256, RIPEMD-160, Genesis SHA256d & Satoshi HASH160
 │   ├── Secp256k1NAF.lean         # Universal 2-stage NAF modular reduction, DoubleModP, and G → 2G
 │   ├── BitcoinQLDPCModel.lean    # Exact conditional qLDPC accounting & Machin-certified π/4 Grover bounds
-│   ├── Main.lean                 # Four unified master theorems
-│   └── Audit.lean                # 193-theorem #print axioms audit
+│   ├── Main.lean                 # Five unified master theorems
+│   └── Audit.lean                # 221-theorem #print axioms audit
 ├── qasm/                         # 42 executable OpenQASM 2.0 circuits (zero stubs, all 42 functionally verified)
 │   ├── linear/                   # 20 zero-ancilla SHA-256 linear-layer circuits
 │   └── gadgets/                  # 22 Clifford+T / dynamic measurement-uncompute gadgets + full 926-q SHA-256 round

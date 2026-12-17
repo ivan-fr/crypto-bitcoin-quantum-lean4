@@ -44,9 +44,9 @@
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
   Affiliation: Independent Researcher. All machine-checked Lean~4.37.0 proofs
-  (193 audited theorems), 42 executable OpenQASM~2.0 circuits, and independent
+  (221 audited theorems), 42 executable OpenQASM~2.0 circuits, and independent
   C99, Julia, and zero-float Python verifiers are archived in
-  \texttt{crypto-bitcoin-quantum-lean4} (\texttt{v1.1.0}).}
+  \texttt{crypto-bitcoin-quantum-lean4} (\texttt{v1.2.0}).}
 
 \subjclass[2020]{Primary 81P68, 94A60; Secondary 68V15, 11T71, 81P73}
 \keywords{Bitcoin quantum cryptanalysis, SHA-256, RIPEMD-160, \texttt{secp256k1},
@@ -57,7 +57,7 @@
 
 \begin{abstract}
 We present a self-contained, pure-kernel Lean~4.37.0 formalization (zero Mathlib
-dependencies, 193 audited theorems, strictly standard Lean axioms) paired with
+dependencies, 221 audited theorems, strictly standard Lean axioms) paired with
 42 executable OpenQASM~2.0 circuits (zero stubbed gates) and three independent
 zero-float external verifiers (strict C99, pure-stdlib Julia, and AST-audited
 integer/rational Python, with 18/18 automated negative tamper tests) certifying
@@ -74,18 +74,23 @@ stack:
     PLU). Strict-$P=I$ uses $34{,}736$ CNOTs/block ($-50.72\%$). Global
     optimality over $\mathrm{GL}(32,\F_2)$ is not proved; 2026 tools such as
     LOWER~\cite{lower2026} remain open benchmarks.
-  \item \emph{End-to-end $\Z[\omega][1/2]$ and functional SHA-256 / RIPEMD-160
-    verification:} Over $\Z[\omega][1/2]$ ($\omega = e^{i\pi/4}$), we certify
-    Gidney's $4$-$T$ AND and $0$-$T$ measurement uncomputation ($P(0)=P(1)=1/2$,
-    phase-free restoration), prove universal compositional soundness across all
-    $2^m$ branches, prove universal $n$-bit Gidney ripple-carry addition by
-    induction (all $2^{64}$ inputs for 96-qubit \texttt{td1} and 95-qubit
-    \texttt{compact}), and prove universal 32-bit $\mathrm{Ch}$, $\mathrm{Maj}$,
-    CSA, and round identities. The 926-qubit \texttt{sha256\_round\_csa\_td1}
-    circuit ($T=1{,}248$, $T\text{-depth}=36$, $\mathrm{CNOT}=5{,}658$,
-    $\mathrm{Meas}=62$) runs in Lean's kernel on NIST \texttt{"abc"} and
-    Bitcoin Genesis Round~0 ($2^{62}$ branches) and chains across 64/192 rounds
-    in C99, Julia, and Python with zero leaked ancillas.
+  \item \emph{Universal $\Z[\omega][1/2]$ concrete 926-qubit SHA-256 round and
+    64-round / \texttt{SHA256d} Grover phase-oracle certification:} Over
+    $\Z[\omega][1/2]$ ($\omega = e^{i\pi/4}$), we certify Gidney's $4$-$T$ AND
+    and $0$-$T$ measurement uncomputation ($P(0)=P(1)=1/2$, phase-free
+    restoration), prove universal compositional soundness across all $2^m$
+    branches, prove universal wire-embedded $n$-bit Gidney adders ($2^{64}$
+    32-bit inputs), $\mathrm{Ch}$, $\mathrm{Maj}$, and CSA gate lists, and
+    universally certify the \emph{actual concrete 2,912-op 926-qubit}
+    \texttt{sha256\_round\_csa\_td1} circuit ($T=1{,}248$, $T\text{-depth}=36$,
+    $\mathrm{CNOT}=5{,}658$, $\mathrm{Meas}=62$) for \emph{all} $2^{320}$
+    inputs $\times$ \emph{all} $2^{62}$ measurement branches ($2^{382}$ pairs)
+    with zero leaked ancillas. Chaining this certified round with 0-ancilla
+    $\sigma_0/\sigma_1$ schedule expansion and LIFO Bennett mirror
+    uncomputation, we universally certify complete 64-round SHA-256 ($2^{512}$
+    blocks) and 2-/3-compression Bitcoin \texttt{SHA256d} Grover phase oracles
+    over $\Z[\omega][1/2]$ superpositions with 100\% disentanglement and
+    zero-restoration of every intermediate register.
   \item \emph{Canonical-NAF \texttt{secp256k1} arithmetic:} Using
     $c = 2^{32} + 977 = 2^{32} + 2^{10} - 2^6 + 2^4 + 1$ (weight 5 vs.\ 7), we
     prove universal 2-stage $Z \bmod p$ reduction ($Z < p^2$), \texttt{AddModP},
@@ -138,7 +143,7 @@ at the AST level on large widths, or exported with non-executable placeholder
 uncomputation gates. In this work we eliminate those verification gaps by
 delivering a \emph{pure-kernel Lean~4.37.0} formalization (zero Mathlib
 dependencies, zero \texttt{sorry}, \texttt{axiom}, \texttt{native\_decide}, or
-\texttt{bv\_decide}, with 193 audited theorems) synchronized three-way with 42
+\texttt{bv\_decide}, with 221 audited theorems) synchronized three-way with 42
 executable OpenQASM~2.0 circuits---every single one functionally verified---and
 three independent zero-float verifiers (strict C99, pure-stdlib Julia, and
 AST-verified integer/rational Python) plus an 18-case automated negative tamper
@@ -158,22 +163,26 @@ Our four certified contributions and their exact scope boundaries are:
     variants; global optimality over $\mathrm{GL}(32,\F_2)$ is not proved, and
     recent 2026 linear-circuit synthesis tools such as LOWER~\cite{lower2026}
     are noted as open benchmarks for direct head-to-head comparison.
-  \item \textbf{End-to-end exact $\Z[\omega][1/2]$ and functional SHA-256 /
-    RIPEMD-160 verification (Section~\ref{sec:gadgets}):} Every $0$-$T$
-    measurement uncomputation emits explicit executable OpenQASM~2.0 feedforward
-    (\texttt{h}, \texttt{measure}, controlled \texttt{x}, \texttt{cz}) with
-    exact Born $1/2$ proofs. Beyond the small 1-bit and mod-16 gadgets, we
-    prove a universal compositional $\Z[\omega][1/2]$ soundness theorem, prove
-    universal $n$-bit Gidney ripple-carry addition by induction (all $2^{64}$
-    32-bit inputs), prove universal 32-bit $\mathrm{Ch}$, $\mathrm{Maj}$, CSA,
-    and 6-CSA+2-CPA round identities, execute the concrete 926-qubit
-    \texttt{sha256\_round\_csa\_td1} round in Lean's kernel (certified over all
-    $2^{62}$ branches), and chain all 64/192 rounds in C99, Julia, and Python
-    to match NIST \texttt{"abc"} and Bitcoin's Genesis Block \texttt{SHA256d}
-    bit-for-bit. Our CSA-compressed design lowers 1-block $T$-depth to
-    $2{,}335$ (0-$T$ uncompute) or $4{,}670$ ($2\times$ mirror), trading higher
-    ancilla width ($926$ qubits/round) against Lee et al.'s compact $768$-qubit
-    layout~\cite{lee2021}.
+  \item \textbf{Universal $\Z[\omega][1/2]$ 926-qubit SHA-256 round and
+    complete 64-round / \texttt{SHA256d} Grover phase oracles
+    (Section~\ref{sec:gadgets}):} Every $0$-$T$ measurement uncomputation emits
+    explicit executable OpenQASM~2.0 feedforward (\texttt{h}, \texttt{measure},
+    controlled \texttt{x}, \texttt{cz}) with exact Born $1/2$ proofs. Beyond
+    single-gadget and mod-16 circuits, we prove universal compositional
+    $\Z[\omega][1/2]$ soundness, universal wire-embedded $n$-bit Gidney adders
+    ($2^{64}$ inputs), $\mathrm{Ch}$, $\mathrm{Maj}$, and CSA gate lists, and
+    universally certify the \emph{exact concrete 2,912-op 926-qubit}
+    \texttt{sha256\_\allowbreak round\_\allowbreak csa\_\allowbreak td1} gate list (synced gate-for-gate with
+    \texttt{qasm/\allowbreak gadgets/\allowbreak sha256\_\allowbreak round\_\allowbreak csa\_\allowbreak td1.qasm}) for \emph{all}
+    $2^{320}$ inputs and \emph{all} $2^{62}$ measurement branches. Composing
+    this concrete round with 0-ancilla $\sigma_0/\sigma_1$ schedule expansion
+    and LIFO Bennett mirror uncomputation yields universally certified 64-round
+    SHA-256 ($2^{512}$ blocks) and 2-/3-compression Bitcoin \texttt{SHA256d}
+    Grover phase oracles with 100\% disentanglement and zero-restoration across
+    $\Z[\omega][1/2]$ superpositions. Our CSA-compressed design lowers 1-block
+    $T$-depth to $2{,}335$ (0-$T$ uncompute) or $4{,}670$ ($2\times$ mirror),
+    trading wider CSA ancilla registers ($926$ qubits/round) against Lee et
+    al.'s compact $768$-qubit layout~\cite{lee2021}.
   \item \textbf{Canonical-NAF \texttt{secp256k1} modular arithmetic
     (Section~\ref{sec:secp}):} We formally prove universal 2-stage folding
     correctness for all $Z < p^2$ and quantify exact $T$-count and $T$-depth
@@ -371,22 +380,73 @@ certify:
     \texttt{gidney\_mod32\_adder\_td1} and 95-qubit
     \texttt{gidney\_mod32\_adder\_compact} are universally certified over all
     $2^{64}$ input pairs and all $2^{31}$ measurement branches.
-  \item \emph{Universal 32-bit $\mathrm{Ch}$, $\mathrm{Maj}$, CSA, and
-    concrete 926-qubit SHA-256 round certification:} We universally prove the
-    32-bit carry-save identity $(x \oplus y \oplus z) + (\mathrm{Maj}(x,y,z)
-    \ll 1) = x + y + z$ ($2^{96}$ inputs), 5-term $T_1$ CSA compression
-    ($2^{160}$ inputs), and full 6-CSA+2-CPA round correctness ($2^{320}$
-    inputs). Embedding our certified 0-ancilla Min-Depth $\Sigma_0$ and
-    $\Sigma_1$ circuits (and their reversed-CNOT inverses) directly into
-    \texttt{sha256\_round\_csa\_td1}, we execute the concrete 926-qubit gate
-    list inside Lean's kernel on NIST \texttt{"abc"} Round~0 and Bitcoin
-    Genesis Round~0 (lifting via \texttt{gidney\_compositional\_soundness} to
-    all $2^{62}$ branches), and verify Bitcoin's Genesis Block \texttt{SHA256d}
-    and Satoshi's Genesis public-key \texttt{HASH160}:
+  \item \emph{Universal concrete 926-qubit SHA-256 round certification across
+    all $2^{320} \times 2^{62}$ input-branch pairs:} In
+    \texttt{BtcQuantum.\allowbreak UniversalSha256Oracle}, we prove a general wire-frame
+    lemma (\texttt{runBitmask\_\allowbreak frame}), an injective wire-embedding theorem
+    (\texttt{runBitmask\_\allowbreak embed}), and universal concrete gate-list theorems for
+    32-bit $\mathrm{Ch}$, $\mathrm{Maj}$, CSA (including arbitrary permuted
+    $z$-wires), wire-embedded 96-/95-qubit Gidney adders, and shifted CNOT
+    linear layers with reversed-CNOT inverses. Chaining all 13 stages of the
+    \emph{exact concrete 2,912-op 926-qubit circuit}
+    \texttt{sha256RoundCsaTd1Ops} (synced gate-for-gate with
+    \texttt{qasm/\allowbreak gadgets/\allowbreak sha256\_\allowbreak round\_\allowbreak csa\_\allowbreak td1.qasm}) yields
+    \texttt{sha256\_\allowbreak round\_\allowbreak csa\_\allowbreak td1\_\allowbreak concrete\_\allowbreak universal} and its quantum lift
+    \texttt{sha256\_\allowbreak round\_\allowbreak csa\_\allowbreak td1\_\allowbreak quantum\_\allowbreak universal\_\allowbreak all\_\allowbreak 2pow320\_\allowbreak x\_\allowbreak 2pow62}:
+    for \emph{every} $(a,b,c,d,e,f,g,h,K_t,W_t) \in (\mathrm{BitVec}\;32)^{10}$
+    and \emph{every} $62$-bit measurement outcome $b \in \{0,1\}^{62}$, all 312
+    compute and 62 uncompute preconditions hold, all 10 input registers
+    \texttt{q[0..319]} are preserved bit-for-bit, \texttt{q[576..607]} and
+    \texttt{q[704..735]} hold exact FIPS~180-4 $\mathrm{new\_e}$ and
+    $\mathrm{new\_a}$, all 158 carry/auxiliary ancillas \texttt{q[768..925]}
+    are restored to $0$, and exact $\Z[\omega][1/2]$ execution acts with Born
+    probability $2^{-62}$ per branch (total probability $1$) and exact relative
+    phase $+1$. In addition, \texttt{BitcoinHashes} certifies:
     \begin{align*}
       \texttt{SHA256d}(\text{Genesis}) &= \texttt{\small 000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f}, \\
       \texttt{HASH160}(\text{Satoshi}) &= \texttt{\small 62e907b15cbf27d5425399ebf6f0fb50ebb88f18}.
     \end{align*}
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Universal Reversible 64-Round SHA-256 and Bitcoin \texttt{SHA256d} Grover Phase Oracles]\label{thm:grover_oracle}
+In \texttt{BtcQuantum.\allowbreak UniversalSha256Oracle}, let
+\texttt{sha256\allowbreak ForwardProg} compose 48 reversible message-schedule
+steps (using our certified 0-ancilla Min-Depth $\sigma_0$ and $\sigma_1$
+circuits), 64 chained copies of the universally certified concrete 926-qubit
+\texttt{sha256\allowbreak RoundCsaTd1Ops} round, and Davies--Meyer feedforward,
+and let \texttt{sha256\allowbreak RevUncompute64} denote its exact LIFO Bennett
+mirror inverse. Then:
+\begin{enumerate}
+  \item \emph{Universal 64-round compression and zero-restoration:} For every
+    initial chaining value $\mathrm{IV}$ and every $512$-bit message block
+    $M : \mathrm{Fin}\;16 \to \mathrm{BitVec}\;32$ (all $2^{512}$ blocks),
+    the forward pass \texttt{sha256RevForward64} preserves $M$, leaves all
+    $64 \times 158 = 10{,}112$ round carry/aux ancillas at $0$, and writes
+    exact FIPS~180-4 $\mathrm{SHA256Compress}(\mathrm{IV}, M)$
+    to the digest register; applying \texttt{sha256RevUncompute64}
+    restores \emph{every} schedule word $W_{16..63}$, all 64 round work banks,
+    and the digest register to exact $0$.
+  \item \emph{Exact $\Z[\omega][1/2]$ superposition Grover phase oracles with
+    zero garbage entanglement:} For every superposition
+    $\psi = \sum_M \alpha_M |M, 0_{\mathrm{work}}\rangle$ over
+    $\Z[\omega][1/2]$ supported on clean work registers, the Bennett oracle
+    $U^\dagger \cdot O_{\mathrm{target}} \cdot U$ maps
+    \[
+      \sum_M \alpha_M |M, 0_{\mathrm{work}}\rangle \;\longmapsto\;
+      \sum_M (-1)^{[\mathrm{SHA256}(M) = \mathrm{target}]}\, \alpha_M |M, 0_{\mathrm{work}}\rangle
+    \]
+    (\texttt{grover\_\allowbreak sha256\_\allowbreak phase\_\allowbreak oracle\_\allowbreak universal}),
+    with zero amplitude on every dirty work state $w \neq 0_{\mathrm{work}}$.
+    Extending reversibly to fixed-midstate 2-compression \texttt{SHA256d}
+    (\texttt{grover\_\allowbreak bitcoin\_\allowbreak sha256d\_\allowbreak midstate\_\allowbreak oracle\_\allowbreak universal})
+    as well as 3-compression 80-byte Bitcoin headers ($192$ concrete 926-qubit
+    rounds over all $2^{640}$ headers;
+    \texttt{grover\_\allowbreak bitcoin\_\allowbreak sha256d\_\allowbreak oracle\_\allowbreak universal})
+    certifies exact PoW phase kickback
+    $(-1)^{[\mathrm{SHA256d}(\mathrm{hdr}) < T_{\mathrm{target}}]}$ with
+    complete disentanglement and zero-restoration of every Block-1, Block-2,
+    Outer-Block, schedule, round, and ancilla register.
 \end{enumerate}
 \end{theorem}
 
@@ -415,7 +475,7 @@ Circuit & Verification Scope & $W$ & $T$ & $T$-depth & CNOT & Meas & DAG Depth (
 \texttt{gidney\_mod32\_csa\_td1} & Lean $\forall 2^{96}$ + C99 (260) & 190 & 124 & 1 & 561 & 0 & $20 / 20 / 20$ \\
 \texttt{gidney\_mod32\_csa\_compact} & Lean $\forall 2^{96}$ + C99 (260) & 159 & 124 & 2 & 437 & 0 & $17 / 17 / 17$ \\
 \midrule
-\textbf{\texttt{sha256\_round\_csa\_td1}} & Lean $2^{62}$ br. + 64/192 rnds & \textbf{926} & \textbf{1,248} & \textbf{36} & \textbf{5,658} & \textbf{62} & $\mathbf{594 / 834 / 897}$ \\
+\textbf{\texttt{sha256\_round\_csa\_td1}} & Lean $\forall 2^{320} \times 2^{62}$ + 64/192 rnds & \textbf{926} & \textbf{1,248} & \textbf{36} & \textbf{5,658} & \textbf{62} & $\mathbf{594 / 834 / 897}$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -456,8 +516,12 @@ $2\times$ mirror), trading wider CSA ancilla registers against Lee et al.'s
 compact $768$-qubit footprint. Pairing our 1-AND CSA RIPEMD-160 rollup
 ($96{,}984\,T$, $T\text{-depth}=5{,}216$) with 1-block SHA-256 gives
 195,704\,$T$ and $T\text{-depth}=\text{7,551}$ for Bitcoin \texttt{HASH160} on
-a 33-byte compressed public key, and $197{,}440\,T$ / $T\text{-depth}=4{,}670$
-for 2-block fixed-midstate \texttt{SHA256d} mining.
+a 33-byte compressed public key. For 2-compression fixed-midstate Bitcoin
+\texttt{SHA256d} mining, forward computation (or $0$-$T$ uncompute) uses
+$197{,}440\,T$ at $T\text{-depth}=4{,}670$, while full $2\times$ Bennett mirror
+uncomputation uses $394{,}880\,T$ at $T\text{-depth}=9{,}340$ (and
+$592{,}320\,T$ / $T\text{-depth}=14{,}010$ for full 3-compression 80-byte
+headers, certified in \texttt{grover\_oracle\_resource\_rollups}).
 
 \begin{figure}[t]
   \centering
@@ -685,7 +749,7 @@ independently re-checked by four distinct toolchains in continuous integration:
   \item \textbf{Pure-Kernel Lean~4.37.0 (\texttt{BtcQuantum/*}):} Zero Mathlib
     and zero compiler warnings, with no \texttt{sorry}, \texttt{admit},
     \texttt{axiom}, \texttt{native\_decide}, or \texttt{bv\_decide}. The audit
-    file \texttt{BtcQuantum/Audit.lean} checks all 193 theorems with a
+    file \texttt{BtcQuantum/Audit.lean} checks all 221 theorems with a
     multi-line \texttt{\#print axioms} parser, confirming strict dependence on
     \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
   \item \textbf{Strict C99 (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}):}
@@ -697,8 +761,9 @@ independently re-checked by four distinct toolchains in continuous integration:
     large 32-bit/round circuits (1,034 additions each on 96- and 95-qubit
     mod-$2^{32}$ adders; 64-round NIST \texttt{"abc"} and 192-round Bitcoin
     Genesis \texttt{SHA256d} chained through the actual 926-qubit
-    \texttt{sha256\_round\_csa\_td1.qasm} with 0 leaked ancillas), and passes a
-    9-case negative tamper suite.
+    \texttt{sha256\_round\_csa\_td1.qasm} with 0 leaked ancillas \emph{plus}
+    full LIFO Bennett mirror uncomputation restoring \texttt{q[320..925]} to 0
+    across every round), and passes a 9-case negative tamper suite.
   \item \textbf{Pure-Stdlib Julia (\texttt{julia/verify\_btc\_quantum\_lean.jl}):}
     Zero external packages, zero JSON reads; parses Lean~4 record modules and
     OpenQASM~2.0 files directly, checks all 20 linear circuits over $\F_2^{32}$,
@@ -707,13 +772,17 @@ independently re-checked by four distinct toolchains in continuous integration:
     randomized 512-bit reductions in \texttt{BigInt}, independently certifies
     the Machin $\pi/4$ rational enclosure and qLDPC accounting identities in
     \texttt{Rational\{BigInt\}}, and executes the 96/95-qubit adders and
-    64/192-round 926-qubit \texttt{sha256\_round\_csa\_td1.qasm}.
+    64/192-round 926-qubit \texttt{sha256\_round\_csa\_td1.qasm} forward and
+    under LIFO Bennett mirror uncomputation.
   \item \textbf{Strictly Zero-Float Python:} The script
     \texttt{python/verify\_btc\_quantum\_json.py} is self-AST audited for zero
     float literals, zero \texttt{/} operators, and zero \texttt{float()} calls;
     it verifies \texttt{data/SHA256SUMS} (46 files), 3-way
-    JSON $\leftrightarrow$ Lean $\leftrightarrow$ OpenQASM~2.0 sync, the
-    Machin $\pi/4$ \texttt{Fraction} enclosure, functional simulation of the
+    JSON $\leftrightarrow$ Lean $\leftrightarrow$ OpenQASM~2.0 sync (including
+    exact 2,912-op gate-for-gate sync between Lean's
+    \texttt{sha256RoundCsaTd1Ops} and
+    \texttt{qasm/gadgets/sha256\_round\_csa\_td1.qasm}), the Machin $\pi/4$
+    \texttt{Fraction} enclosure, forward and Bennett-mirror simulation of the
     96/95-qubit adders and 64/192-round 926-qubit SHA-256 circuit, row-by-row
     \texttt{-{}-check-paper} manuscript sync, and a 9-case negative tamper suite
     ($18/18$ total negative tests).
@@ -722,15 +791,18 @@ independently re-checked by four distinct toolchains in continuous integration:
 \section{Conclusion}\label{sec:conclusion}
 
 We have delivered a self-contained pure-kernel Lean~4.37.0 certification
-(193 audited theorems, zero Mathlib) synchronized with 42 functionally verified
+(221 audited theorems, zero Mathlib) synchronized with 42 functionally verified
 OpenQASM~2.0 circuits and three independent zero-float verifiers covering
-constructive 0-ancilla SHA-256 linear layers, exact $\Z[\omega][1/2]$ and
-end-to-end 64-round SHA-256 round execution, universal canonical-NAF
-\texttt{secp256k1} modular arithmetic, and exact conditional qLDPC /
-Machin-certified Grover accounting bounds. Future work includes direct
-head-to-head evaluation of our constructive linear circuits against 2026
-CNOT synthesis and lower-bound frameworks such as LOWER~\cite{lower2026}, and
-extending full-block formalization to reversible message-schedule uncomputation.
+constructive 0-ancilla SHA-256 linear layers, universal $\Z[\omega][1/2]$
+certification of the concrete 926-qubit SHA-256 round ($2^{320} \times 2^{62}$
+input-branch pairs), complete reversible 64-round SHA-256 and Bitcoin
+\texttt{SHA256d} Bennett Grover phase oracles with universal disentanglement
+and zero-restoration, universal canonical-NAF \texttt{secp256k1} modular
+arithmetic, and exact conditional qLDPC / Machin-certified Grover accounting
+bounds. Future work includes direct head-to-head evaluation of our constructive
+linear circuits against 2026 CNOT synthesis and lower-bound frameworks such as
+LOWER~\cite{lower2026}, and extending full-circuit OpenQASM~2.0 synthesis to
+end-to-end \texttt{secp256k1} point-addition schedules.
 
 \begin{thebibliography}{10}
 

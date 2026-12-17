@@ -171,7 +171,7 @@ end ExactQState
 
 /-! #### Bit-Level Helper Lemmas for Arbitrary Distinct Qubit Indices -/
 
-private theorem testBitN_eq (s q : Nat) : testBitN s q = s.testBit q := by
+theorem testBitN_eq (s q : Nat) : testBitN s q = s.testBit q := by
   unfold testBitN Nat.testBit
   rw [Nat.and_comm 1 (s >>> q)]
   cases h : (s >>> q) &&& 1 with
@@ -185,14 +185,14 @@ private theorem testBitN_eq (s q : Nat) : testBitN s q = s.testBit q := by
     subst hn
     rfl
 
-private theorem testBitN_flipBitN_self (s q : Nat) :
+theorem testBitN_flipBitN_self (s q : Nat) :
     testBitN (flipBitN s q) q = !(testBitN s q) := by
   rw [testBitN_eq, testBitN_eq]
   unfold flipBitN
   rw [Nat.testBit_xor, Nat.testBit_shiftLeft]
   simp
 
-private theorem testBitN_flipBitN_ne (s q r : Nat) (h : q ≠ r) :
+theorem testBitN_flipBitN_ne (s q r : Nat) (h : q ≠ r) :
     testBitN (flipBitN s q) r = testBitN s r := by
   rw [testBitN_eq, testBitN_eq]
   unfold flipBitN
@@ -214,7 +214,7 @@ private theorem testBitN_flipBitN_ne (s q r : Nat) (h : q ≠ r) :
     · simp [hle]
   rw [h0, Bool.xor_false]
 
-private theorem flipBitN_flipBitN (s q : Nat) : flipBitN (flipBitN s q) q = s := by
+theorem flipBitN_flipBitN (s q : Nat) : flipBitN (flipBitN s q) q = s := by
   apply Nat.eq_of_testBit_eq
   intro i
   rw [← testBitN_eq, ← testBitN_eq]
@@ -1509,7 +1509,7 @@ def gidneyRippleAdderOps (useTd1 : Bool) (n : Nat) : List GidneyOp :=
     [.cx (n - 1) (2 * n - 1), .cx (3 * n - 2) (2 * n - 1)] ++
     gidneyRippleBwd n (n - 1)
 
-private theorem runBitmask_append (xs ys : List GidneyOp) (s : Nat) :
+theorem runBitmask_append (xs ys : List GidneyOp) (s : Nat) :
     runBitmask (xs ++ ys) s =
       match runBitmask xs s with
       | none => none
@@ -2237,7 +2237,7 @@ theorem sha256_round_csa_algebraic_universal
 /-! ### Part 4: Concrete Pure-Kernel Execution of Actual `W = 96`, `W = 95`, & `W = 926` Circuits -/
 
 /-- Emit a 32-bit `gidney_mod32_csa_td1` block matching `sha256_round_csa_td1.qasm` gate-for-gate. -/
-private def emitCsa32 (xOff yOff zOff sOff cOff auxOff : Nat) (zPerm : Option (List Nat) := none) : List GidneyOp :=
+def emitCsa32 (xOff yOff zOff sOff cOff auxOff : Nat) (zPerm : Option (List Nat) := none) : List GidneyOp :=
   let zWire (i : Nat) : Nat :=
     match zPerm with
     | none => zOff + i
@@ -2257,7 +2257,7 @@ private def emitCsa32 (xOff yOff zOff sOff cOff auxOff : Nat) (zPerm : Option (L
   carryOps ++ sumOps
 
 /-- Emit a 32-bit `gidney_mod32_adder_td1` block on arbitrary register offsets matching `sha256_round_csa_td1.qasm`. -/
-private def emitCpa32 (aOff bOff cOff auxWire : Nat) : List GidneyOp :=
+def emitCpa32 (aOff bOff cOff auxWire : Nat) : List GidneyOp :=
   let fwd0 : List GidneyOp := [.andTd1 aOff bOff cOff auxWire]
   let fwdRest := (List.range 30).flatMap fun j =>
     let i := j + 1

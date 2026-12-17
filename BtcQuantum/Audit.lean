@@ -3,8 +3,8 @@ import BtcQuantum.Main
 /-!
 # BtcQuantum.Audit
 
-Machine-checked `#print axioms` audit across all 193 core theorems in
-`crypto-bitcoin-quantum-lean4` (`v1.1.0`). Every theorem MUST depend strictly
+Machine-checked `#print axioms` audit across all 221 core theorems in
+`crypto-bitcoin-quantum-lean4` (`v1.2.0`). Every theorem MUST depend strictly
 on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or none.
 -/
 
@@ -177,6 +177,35 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.sha256_round_csa_td1_quantum_abc_all_2pow62_branches
 #print axioms BtcQuantum.sha256_round_csa_td1_quantum_genesis_all_2pow62_branches
 
+-- 8b. UniversalSha256Oracle (27 theorems: concrete 926-q ∀ 2^320 × 2^62 & reversible 64-rnd/SHA256d Grover oracles)
+#print axioms BtcQuantum.stepBitmask_frame
+#print axioms BtcQuantum.runBitmask_frame
+#print axioms BtcQuantum.stepBitmask_embed
+#print axioms BtcQuantum.runBitmask_embed
+#print axioms BtcQuantum.concrete_ch32_gates_universal
+#print axioms BtcQuantum.concrete_maj32_gates_universal
+#print axioms BtcQuantum.concrete_csa32_gates_universal
+#print axioms BtcQuantum.applyCnotList_reverse_inv
+#print axioms BtcQuantum.applyPerm_getLsbD
+#print axioms BtcQuantum.runBitmask_shiftedCnotList
+#print axioms BtcQuantum.emitCpa32_eq_mapWires
+#print axioms BtcQuantum.concrete_gidney_mod32_adder_universal
+#print axioms BtcQuantum.runBitmask_emitCpa32_universal
+#print axioms BtcQuantum.sha256_round_csa_td1_concrete_universal
+#print axioms BtcQuantum.sha256_round_csa_td1_quantum_universal_all_2pow320_x_2pow62
+#print axioms BtcQuantum.bennett_mirror_exact_cancel
+#print axioms BtcQuantum.bennett_mirror_exact_cancel_right
+#print axioms BtcQuantum.QSuperpos.bennett_grover_phase_oracle_universal
+#print axioms BtcQuantum.sha256RoundConcreteWorkMask_universal
+#print axioms BtcQuantum.sha256RevForward64_universal
+#print axioms BtcQuantum.sha256RevUncompute64_restores_all_zeros
+#print axioms BtcQuantum.grover_sha256_phase_oracle_universal
+#print axioms BtcQuantum.grover_bitcoin_sha256d_midstate_oracle_universal
+#print axioms BtcQuantum.grover_bitcoin_sha256d_oracle_universal
+#print axioms BtcQuantum.sha256CompressBVFast_eq
+#print axioms BtcQuantum.sha256_bv_nist_abc_and_genesis_certified
+#print axioms BtcQuantum.grover_oracle_resource_rollups
+
 -- 9. BitcoinHashes (7 theorems)
 #print axioms BtcQuantum.sha256_nist_empty
 #print axioms BtcQuantum.sha256_nist_abc
@@ -219,8 +248,9 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.grover_bitcoin_pow_resilience
 #print axioms BtcQuantum.grover_bitcoin_hash160_resilience
 
--- 12. Main (4 master theorems)
+-- 12. Main (5 master theorems)
 #print axioms BtcQuantum.master_sha256_linear_records
 #print axioms BtcQuantum.master_quantum_gadgets_and_genesis_hashes
 #print axioms BtcQuantum.master_secp256k1_naf_modular
 #print axioms BtcQuantum.master_bitcoin_qldpc_and_grover
+#print axioms BtcQuantum.master_universal_concrete_926q_and_grover_oracles

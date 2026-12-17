@@ -439,6 +439,34 @@ function run_gidney_ops(ops::Vector{Tuple{Symbol,Int,Int,Int,Int}}, width::Int, 
     return bits
 end
 
+function run_gidney_ops_mirror_uncomp(ops, width::Int, state::BitVector)
+    bits = copy(state)
+    for idx in length(ops):-1:1
+        (kind, q0, q1, q2, q3) = ops[idx]
+        if kind === :x
+            bits[q0 + 1] = !bits[q0 + 1]
+        elseif kind === :cx
+            if bits[q0 + 1]
+                bits[q1 + 1] = !bits[q1 + 1]
+            end
+        elseif kind === :and_td1
+            ab = bits[q0 + 1] && bits[q1 + 1]
+            (!bits[q3 + 1] && bits[q2 + 1] == ab) || error("mirror uncomp(and_td1) failed")
+            bits[q2 + 1] = false
+        elseif kind === :and_cmp
+            ab = bits[q0 + 1] && bits[q1 + 1]
+            (bits[q2 + 1] == ab) || error("mirror uncomp(and_cmp) failed")
+            bits[q2 + 1] = false
+        elseif kind === :uncomp
+            !bits[q2 + 1] || error("mirror uncomp(recompute) failed")
+            if bits[q0 + 1] && bits[q1 + 1]
+                bits[q2 + 1] = true
+            end
+        end
+    end
+    return bits
+end
+
 function read_u32_bits(bits::BitVector, base::Int)
     v = UInt32(0)
     for i in 0:31
@@ -496,6 +524,11 @@ function verify_large_qasm_functional()
                 @assert read_u32_bits(bits, 256) == SHA256_K[rnd]
                 @assert read_u32_bits(bits, 288) == w[rnd]
                 @assert !any(@view bits[769:926])
+                uncomp = run_gidney_ops_mirror_uncomp(round_ops, 926, bits)
+                @assert !any(@view uncomp[321:926])
+                for idx in 1:8; @assert read_u32_bits(uncomp, 32 * (idx - 1)) == r[idx]; end
+                @assert read_u32_bits(uncomp, 256) == SHA256_K[rnd]
+                @assert read_u32_bits(uncomp, 288) == w[rnd]
                 new_e = read_u32_bits(bits, 576)
                 new_a = read_u32_bits(bits, 704)
                 r = UInt32[new_a, r[1], r[2], r[3], new_e, r[5], r[6], r[7]]
@@ -514,11 +547,11 @@ function verify_large_qasm_functional()
     hdr = hex_to_bytes("01000000" * "00"^32 * "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a" * "29ab5f49ffff001d1dac2b7c")
     @assert bytes_to_hex(reverse(sha256_via_qasm(sha256_via_qasm(hdr)))) ==
             "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
-    println("[PASS] Pure-Julia functional simulation of W=96/95 mod32 adders & 926-qubit 64-round SHA-256 ('abc' + Bitcoin Genesis) verified.")
+    println("[PASS] Pure-Julia functional simulation of W=96/95 mod32 adders & 926-qubit 64-round SHA-256 ('abc' + Bitcoin Genesis + Bennett mirror uncompute) verified.")
 end
 
 function main()
-    println("=== Independent Pure-Stdlib Julia Verifier (v1.1.0, Zero JSON, Zero External Packages) ===")
+    println("=== Independent Pure-Stdlib Julia Verifier (v1.2.0, Zero JSON, Zero External Packages) ===")
     verify_linear_lean_records()
     verify_bitcoin_hashes()
     verify_secp256k1_naf()
