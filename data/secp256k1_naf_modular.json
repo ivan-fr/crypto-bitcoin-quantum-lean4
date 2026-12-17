@@ -1,0 +1,85 @@
+{
+  "prime_hex": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F",
+  "pseudo_mersenne_c": {
+    "decimal": "4294968273",
+    "positive_binary_terms": [
+      "2^32",
+      "2^9",
+      "2^8",
+      "2^7",
+      "2^6",
+      "2^4",
+      "1"
+    ],
+    "positive_binary_hamming_weight": 7,
+    "canonical_naf_terms": [
+      "+2^32",
+      "+2^10",
+      "-2^6",
+      "+2^4",
+      "+1"
+    ],
+    "canonical_naf_weight": 5,
+    "zero_adjacent_nonzero_digits": true
+  },
+  "verification": {
+    "edge_cases_passed": 13,
+    "random_512bit_reductions_passed": 100000,
+    "random_addmodp_and_doublemodp_passed": 100000,
+    "bitcoin_secp256k1_2G_verified": true,
+    "2G_x_hex": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+    "2G_y_hex": "1ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a"
+  },
+  "circuit_costs": {
+    "fold_c_positive_binary_seq": {
+      "ands": 1536,
+      "t_count": 6144,
+      "t_depth": 1536
+    },
+    "fold_c_positive_binary_tree": {
+      "ands": 1536,
+      "t_count": 6144,
+      "t_depth": 768
+    },
+    "fold_c_naf_tree": {
+      "ands": 1030,
+      "t_count": 4120,
+      "t_depth": 774,
+      "t_count_saving_pct": "-32.94%"
+    },
+    "reduce512_positive_binary_seq": {
+      "ands": 2791,
+      "t_count": 11164,
+      "t_depth": 2791
+    },
+    "reduce512_naf_wallace_csa": {
+      "ands": 2757,
+      "t_count": 11028,
+      "t_depth": 810,
+      "t_depth_speedup_vs_pos_seq": "3.45x",
+      "stage1_t_depth_speedup": "6.23x"
+    },
+    "addmodp_general_3cpa": {
+      "ands": 768,
+      "t_count": 3072,
+      "t_depth": 768
+    },
+    "addmodp_secp256k1_cswap": {
+      "ands": 768,
+      "t_count": 3072,
+      "t_depth": 513
+    },
+    "doublemodp_secp256k1": {
+      "ands": 508,
+      "t_count": 2032,
+      "t_depth": 253,
+      "t_count_saving_vs_addmodp_pct": "-33.85%"
+    }
+  },
+  "honest_literature_comparison": {
+    "haner2020": "PQCrypto 2020 (arXiv:2001.09580): 2,124 logical qubits using Montgomery representation for general 256-bit primes.",
+    "litinski2023": "arXiv:2306.08585: ~50M Toffolis amortized via active-volume architecture, state reuse, and batched Montgomery inversion.",
+    "babbush_gidney2026": "arXiv:2603.28846 (March 2026): <=1,200 logical qubits / <=90M Toffolis (low-qubit) or <=1,450 logical qubits / <=70M Toffolis (low-gate) for secp256k1 (<500k physical qubits on superconducting surface code).",
+    "scope_note": "Our NAF-CSA folding directly accelerates standard-domain secp256k1 pseudo-Mersenne modular reduction (-32.94% T-count on constant-c folding, 3.45x T-depth reduction on 512->256 reduction, -33.85% T-count on DoubleModP) without replacing Montgomery/windowed point-addition amortizations used in full Shor end-to-end compilers."
+  }
+}

@@ -1,0 +1,6 @@
+name = "BtcQuantum"
+version = "1.0.0"
+defaultTargets = ["BtcQuantum"]
+
+[[lean_lib]]
+name = "BtcQuantum"

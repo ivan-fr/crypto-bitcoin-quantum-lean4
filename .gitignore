@@ -1,0 +1,33 @@
+# Lean 4 build artifacts
+.lake/
+build/
+
+# Compiled C99 verifier binary
+c99/verify_btc_quantum_qasm
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# Proprietary local discovery engines & private experiments (NEVER publish)
+rust/
+engine/
+private/
+search/
+scratch/
+*.local.*
+
+# OS artifacts
+.DS_Store

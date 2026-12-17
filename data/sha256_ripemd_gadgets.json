@@ -1,0 +1,334 @@
+{
+  "verified_1bit_gadgets_cyclotomic": {
+    "sha256_ch_1bit": {
+      "td1": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "cnot": 13,
+        "x": 0,
+        "logical_depth": 15,
+        "dynamic_depth_parallel": 15,
+        "qasm_qiskit_depth": 15
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 4,
+        "t_depth": 2,
+        "cnot": 9,
+        "logical_depth": 12
+      },
+      "compute_uncompute": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "meas": 1,
+        "logical_depth": 19,
+        "dynamic_depth_parallel": 20,
+        "qasm_qiskit_depth": 21
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    },
+    "sha256_maj_1bit": {
+      "td1": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "cnot": 15,
+        "x": 0,
+        "logical_depth": 17,
+        "dynamic_depth_parallel": 17,
+        "qasm_qiskit_depth": 17
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 4,
+        "t_depth": 2,
+        "cnot": 11,
+        "logical_depth": 14
+      },
+      "compute_uncompute": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "meas": 1,
+        "logical_depth": 23,
+        "dynamic_depth_parallel": 25,
+        "qasm_qiskit_depth": 26
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    },
+    "ripemd160_f0_1bit": {
+      "td1": {
+        "width": 4,
+        "t_count": 0,
+        "t_depth": 0,
+        "cnot": 3,
+        "x": 0,
+        "logical_depth": 3,
+        "dynamic_depth_parallel": 3,
+        "qasm_qiskit_depth": 3
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 0,
+        "t_depth": 0,
+        "cnot": 3,
+        "logical_depth": 3
+      },
+      "compute_uncompute": {
+        "width": 4,
+        "t_count": 0,
+        "t_depth": 0,
+        "meas": 0,
+        "logical_depth": 6,
+        "dynamic_depth_parallel": 6,
+        "qasm_qiskit_depth": 6
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    },
+    "ripemd160_f1_1bit": {
+      "td1": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "cnot": 13,
+        "x": 0,
+        "logical_depth": 15,
+        "dynamic_depth_parallel": 15,
+        "qasm_qiskit_depth": 15
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 4,
+        "t_depth": 2,
+        "cnot": 9,
+        "logical_depth": 12
+      },
+      "compute_uncompute": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "meas": 1,
+        "logical_depth": 19,
+        "dynamic_depth_parallel": 20,
+        "qasm_qiskit_depth": 21
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    },
+    "ripemd160_f2_1bit": {
+      "td1": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "cnot": 11,
+        "x": 3,
+        "logical_depth": 16,
+        "dynamic_depth_parallel": 16,
+        "qasm_qiskit_depth": 16
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 4,
+        "t_depth": 2,
+        "cnot": 7,
+        "logical_depth": 13
+      },
+      "compute_uncompute": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "meas": 1,
+        "logical_depth": 21,
+        "dynamic_depth_parallel": 22,
+        "qasm_qiskit_depth": 23
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    },
+    "ripemd160_f3_1bit": {
+      "td1": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "cnot": 13,
+        "x": 0,
+        "logical_depth": 15,
+        "dynamic_depth_parallel": 15,
+        "qasm_qiskit_depth": 15
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 4,
+        "t_depth": 2,
+        "cnot": 9,
+        "logical_depth": 12
+      },
+      "compute_uncompute": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "meas": 1,
+        "logical_depth": 19,
+        "dynamic_depth_parallel": 20,
+        "qasm_qiskit_depth": 21
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    },
+    "ripemd160_f4_1bit": {
+      "td1": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "cnot": 11,
+        "x": 3,
+        "logical_depth": 16,
+        "dynamic_depth_parallel": 16,
+        "qasm_qiskit_depth": 16
+      },
+      "td2_compact": {
+        "width": 4,
+        "t_count": 4,
+        "t_depth": 2,
+        "cnot": 7,
+        "logical_depth": 13
+      },
+      "compute_uncompute": {
+        "width": 5,
+        "t_count": 4,
+        "t_depth": 1,
+        "meas": 1,
+        "logical_depth": 21,
+        "dynamic_depth_parallel": 22,
+        "qasm_qiskit_depth": 23
+      },
+      "cyclotomic_exhaustive_and_superposition_verified": true
+    }
+  },
+  "verified_mod4_adder_cyclotomic": {
+    "gidney_mod4_adder_td1": {
+      "width": 12,
+      "t_count": 12,
+      "t_depth": 3,
+      "cnot": 45,
+      "meas": 3,
+      "logical_depth": 50,
+      "dynamic_depth_parallel": 57,
+      "qasm_qiskit_depth": 60,
+      "exhaustive_inputs_verified": 256,
+      "measurement_branches_verified": 8,
+      "cyclotomic_verified": true
+    }
+  },
+  "verified_32bit_openqasm_ast": {
+    "sha256_ch_32bit_td1": {
+      "width": 160,
+      "t_count": 128,
+      "t_depth": 1,
+      "cnot": 416,
+      "logical_depth": 15,
+      "dynamic_depth_parallel": 15,
+      "qasm_qiskit_depth": 15
+    },
+    "sha256_maj_32bit_td1": {
+      "width": 160,
+      "t_count": 128,
+      "t_depth": 1,
+      "cnot": 480,
+      "logical_depth": 17,
+      "dynamic_depth_parallel": 17,
+      "qasm_qiskit_depth": 17
+    },
+    "gidney_mod32_adder_td1": {
+      "width": 96,
+      "t_count": 124,
+      "t_depth": 31,
+      "cnot": 493,
+      "meas": 31,
+      "logical_depth": 498,
+      "dynamic_depth_parallel": 589,
+      "qasm_qiskit_depth": 620
+    },
+    "gidney_mod32_adder_compact": {
+      "width": 95,
+      "t_count": 124,
+      "t_depth": 32,
+      "cnot": 369,
+      "meas": 31,
+      "logical_depth": 405,
+      "dynamic_depth_parallel": 496,
+      "qasm_qiskit_depth": 527
+    },
+    "gidney_mod32_csa_td1": {
+      "width": 190,
+      "t_count": 124,
+      "t_depth": 1,
+      "cnot": 561,
+      "logical_depth": 20,
+      "dynamic_depth_parallel": 20,
+      "qasm_qiskit_depth": 20
+    },
+    "gidney_mod32_csa_compact": {
+      "width": 159,
+      "t_count": 124,
+      "t_depth": 2,
+      "cnot": 437,
+      "logical_depth": 17,
+      "dynamic_depth_parallel": 17,
+      "qasm_qiskit_depth": 17
+    },
+    "sha256_round_csa_td1": {
+      "width": 926,
+      "t_count": 1248,
+      "t_depth": 36,
+      "cnot": 5248,
+      "meas": 62,
+      "logical_depth": 591,
+      "dynamic_depth_parallel": 831,
+      "qasm_qiskit_depth": 894
+    }
+  },
+  "full_primitive_rollups": {
+    "sha256_1block_sequential_gidney": {
+      "ands": 22696,
+      "t_count": 90784,
+      "t_depth_td1": 8031,
+      "t_count_2x_mirror": 181568,
+      "t_depth_2x_mirror": 16062
+    },
+    "sha256_1block_csa_gidney": {
+      "ands": 24680,
+      "t_count": 98720,
+      "t_depth_td1": 2335,
+      "t_count_2x_mirror": 197440,
+      "t_depth_2x_mirror": 4670,
+      "t_depth_td2_compact": 4670
+    },
+    "bitcoin_mining_sha256d_midstate_2blk_csa": {
+      "ands": 49360,
+      "t_count": 197440,
+      "t_depth_td1": 4670
+    },
+    "bitcoin_header_sha256d_full_3blk_csa": {
+      "ands": 74040,
+      "t_count": 296160,
+      "t_depth_td1": 7005
+    },
+    "ripemd160_1block_1and_csa": {
+      "ands": 24246,
+      "t_count": 96984,
+      "t_depth_td1": 5216
+    },
+    "bitcoin_hash160_33b_pk_csa": {
+      "ands": 48926,
+      "t_count": 195704,
+      "t_depth_td1": 7551
+    }
+  },
+  "test_vectors_verified": {
+    "fips180_4_empty": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "fips180_4_abc": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "fips180_4_448bit": "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+    "bitcoin_genesis_block_hash": "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f",
+    "satoshi_genesis_pubkey_hash160": "62e907b15cbf27d5425399ebf6f0fb50ebb88f18"
+  }
+}

@@ -1,0 +1,659 @@
+\documentclass[11pt,a4paper]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[margin=2.4cm]{geometry}
+
+\raggedbottom
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=teal!70!black,
+  urlcolor=blue!60!black,
+  pdftitle={Pure-Kernel Lean 4 Certification of Bitcoin Quantum Circuits},
+  pdfauthor={Ivan Besevic}
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\ROTR}{\operatorname{ROTR}}
+\newcommand{\SHR}{\operatorname{SHR}}
+
+\title[Pure-Kernel Lean 4 Certification of Bitcoin Quantum Circuits]{%
+  Pure-Kernel Lean~4 Certification of Bitcoin Quantum Circuits:\\
+  Record In-Place SHA-256 Linear Layers, Canonical-NAF\\
+  \texttt{secp256k1} Reduction, and Weight-6 qLDPC Resource Bounds}
+
+\author{Ivan Be\v{s}evi\'{c}}
+\address{Independent Researcher}
+\email{b.ivan.fr@gmail.com}
+\thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
+  Affiliation: Independent Researcher. All machine-checked Lean~4.37.0 proofs,
+  42 executable OpenQASM~2.0 circuits, and independent C99, Julia, and zero-float
+  Python verifiers are archived in \texttt{crypto-bitcoin-quantum-lean4} (\texttt{v1.0.0}).}
+
+\subjclass[2020]{Primary 81P68, 94A60; Secondary 68V15, 11T71, 81P73}
+\keywords{Bitcoin quantum cryptanalysis, SHA-256, RIPEMD-160, \texttt{secp256k1},
+  reversible CNOT synthesis, Gidney logical-AND, carry-save addition,
+  weight-6 quantum LDPC codes, Lean~4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+We present a self-contained, pure-kernel Lean~4.37.0 formalization (zero Mathlib
+dependencies, 169 audited theorems, strictly standard Lean axioms) paired with
+42 executable OpenQASM~2.0 circuits (zero stubbed gates) and three independent
+zero-float external verifiers (strict C99, pure-stdlib Julia, and AST-audited
+integer/rational Python) certifying four core components of quantum cryptanalysis
+against Bitcoin's cryptographic stack:
+\begin{enumerate}
+  \item \emph{Zero-ancilla in-place SHA-256 linear layers:} We synthesize and
+    universally prove correct over all $2^{32}$ inputs 20 zero-ancilla 32-qubit
+    CNOT circuits for the four FIPS~180-4 diffusion maps
+    $\Sigma_0, \Sigma_1, \sigma_0, \sigma_1$ and their exact inverses. Our
+    Min-CNOT circuits total $19{,}584$ CNOTs per 64-round SHA-256 block
+    ($39{,}168$ for Bitcoin \texttt{SHA256d}), reducing PLU Gaussian elimination
+    ($56{,}656$ CNOTs) by $-65.43\%$ and outperforming even the naive
+    $+32$-ancilla out-of-place XOR implementation ($20{,}880$ CNOTs) by $1{,}296$
+    CNOTs with zero ancillas. Our Min-Depth circuits compress true quantum CNOT
+    DAG depth to $14$--$19$ ($7.50\times$ to $9.40\times$ shallower than PLU's
+    $105$--$161$). Under strict identity wire order ($P=I$), we achieve
+    $34{,}736$ CNOTs/block ($-50.72\%$ vs.\ PLU $70{,}480$).
+  \item \emph{Exact $\Z[\omega][1/2]$ semantics for SHA-256 and RIPEMD-160
+    gadgets:} Using exact cyclotomic ring arithmetic ($\omega = e^{i\pi/4}$),
+    we certify Gidney's $4$-$T$ logical-AND and measurement-based $0$-$T$
+    uncomputation (exact Born probability $P(0)=P(1)=1/2$ and phase-free
+    restoration on both branches) for SHA-256 $\mathrm{Ch}$ and $\mathrm{Maj}$
+    (each 1 Gidney AND), RIPEMD-160 $F_0$ ($0\,T$) and $F_1,\dots,F_4$
+    (each 1 Gidney AND), and exhaustively certify the 12-qubit
+    \texttt{gidney\_mod4\_adder\_td1} across all $256 \times 8 = 2{,}048$
+    dynamic input/measurement branches. A full 926-qubit carry-save-compressed
+    SHA-256 round (\texttt{sha256\_round\_csa\_td1}) achieves $T=1{,}248$ and
+    $T\text{-depth}=36$, yielding $98{,}720\,T$ and $T\text{-depth}=2{,}335$
+    per 64-round SHA-256 block ($30.1\times$ shallower than Amy et al.~2016 and
+    $6.90\times$ shallower than Lee et al.~2021, trading higher CSA ancilla
+    width) and $195{,}704\,T$ / $T\text{-depth}=7{,}551$ for Bitcoin
+    \texttt{HASH160}. We kernel-verify Bitcoin's Genesis Block \texttt{SHA256d}
+    and Satoshi's Genesis public-key \texttt{HASH160}.
+  \item \emph{Canonical-NAF \texttt{secp256k1} modular arithmetic:} Exploiting
+    the exact canonical non-adjacent form
+    $c = 2^{32} + 977 = 2^{32} + 2^{10} - 2^6 + 2^4 + 1$ (weight 5 vs.\ 7
+    positive binary bits), we formally prove universal 2-stage reduction
+    $Z \bmod p$ for all $Z < p^2$, \texttt{AddModP}, \texttt{DoubleModP}, and
+    exact generator doubling $G \to 2G$. Constant folding drops from $6{,}144\,T$
+    to $4{,}120\,T$ ($-32.94\%$), Wallace-CSA $512 \to 256$ reduction drops
+    $T$-depth from $2{,}791$ to $810$ ($3.45\times$ shallower), and
+    \texttt{DoubleModP} achieves $2{,}032\,T$ at $T\text{-depth}=253$
+    ($3.04\times$ shallower, $-33.85\%\,T$).
+  \item \emph{Exact zero-float weight-6 qLDPC resource bounds:} Benchmarking
+    the Babbush--Zalcman--Gidney (2026) low-gate \texttt{secp256k1} Shor circuit
+    ($1{,}450$ logical qubits, $70\text{M}$ Toffolis) in exact rational
+    arithmetic, strict weight-6 qLDPC memory codes achieve $21.00\times$ to
+    $63.00\times$ logical-memory compression over uniform surface code $d=21$,
+    reducing 24-hour offline footprints from $1{,}293{,}900$ to $45{,}870$
+    for $[[210,30,10]]$ ($28.2\times$) or $84{,}696$ for $[[192,12,14]]$
+    ($15.3\times$), conditional on lower physical error rates
+    ($p_{\mathrm{phys}} \lesssim 10^{-4}$) and non-planar connectivity. In
+    contrast, 10-minute mempool attacks are $85.4\%$ magic-state-factory
+    dominated ($180{,}000 / 210{,}870$), while Grover mining at $D = 2^{80}$
+    requires $127.79$ serial years per block ($4.52 \times 10^{13}$ parallel
+    miners for $600\,\text{s}$), and unspent \texttt{HASH160} requires
+    $> 2^{97}\,T$-gates.
+\end{enumerate}
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+Quantum cryptanalysis of Bitcoin exhibits a stark structural asymmetry
+\cite{aggarwal2018,babbush2026}: elliptic-curve discrete logarithms on
+\texttt{secp256k1} (governing exposed P2PK, reused P2PKH/P2WPKH, and Taproot
+P2TR key-path public keys) fall to Shor's algorithm in polynomial gate volume,
+whereas unspent \texttt{HASH160} outputs and double-SHA-256 (\texttt{SHA256d})
+Proof-of-Work mining face only quadratic Grover speedups. Recent fault-tolerant
+resource estimates by Babbush, Zalcman, Gidney et al.\ \cite{babbush2026}
+reduced \texttt{secp256k1} Shor circuits to at most $1{,}200$--$1{,}450$
+logical qubits and $70\text{M}$--$90\text{M}$ Toffoli gates (under $500{,}000$
+physical qubits on planar superconducting surface codes via magic-state
+cultivation and non-uniform code distances). Simultaneously, quantum oracle
+circuits for SHA-256 \cite{amy2016,lee2021,preston2022}, temporary logical-AND
+arithmetic \cite{gidney2018}, and high-rate weight-6 quantum LDPC (qLDPC)
+memory codes \cite{bravyi2024} have rapidly sharpened the concrete resource
+frontier.
+
+Despite this progress, published quantum cryptographic circuits are frequently
+specified only in prose, evaluated via floating-point simulators, or exported
+with non-executable placeholder uncomputation gates. In this work we eliminate
+those verification gaps by delivering a \emph{pure-kernel Lean~4.37.0}
+formalization (zero Mathlib dependencies, zero \texttt{sorry}, \texttt{axiom},
+\texttt{native\_decide}, or \texttt{bv\_decide}, with 169 audited theorems)
+synchronized three-way with 42 executable OpenQASM~2.0 circuits and three
+independent zero-float verifiers (strict C99, pure-stdlib Julia, and
+AST-verified integer/rational Python) plus a 16-case automated negative tamper
+suite.
+
+\subsection{Summary of Contributions and Honest Scope}
+Our four certified contributions and their exact scope boundaries are:
+\begin{itemize}
+  \item \textbf{Record 0-ancilla SHA-256 linear layers (Section~\ref{sec:linear}):}
+    All 20 in-place 32-qubit CNOT circuits for $\Sigma_0, \Sigma_1, \sigma_0,
+    \sigma_1$ and their inverses are universally proved correct over all
+    $2^{32}$ bit-vectors via $\F_2$-linearity and basis extensionality.
+    Surprisingly, our 0-ancilla Min-CNOT family ($19{,}584$ CNOTs/block) uses
+    $1{,}296$ \emph{fewer} CNOTs than even the $+32$-ancilla out-of-place XOR
+    circuit ($20{,}880$ CNOTs/block).
+  \item \textbf{Exact $\Z[\omega][1/2]$ SHA-256 and RIPEMD-160 gadgets
+    (Section~\ref{sec:gadgets}):} Every $0$-$T$ measurement uncomputation
+    emits explicit executable OpenQASM~2.0 feedforward (\texttt{h},
+    \texttt{measure}, and controlled \texttt{x}, \texttt{cz}) with exact Born
+    $1/2$ branch proofs. Our CSA-compressed SHA-256 design lowers 1-block
+    $T$-depth to $2{,}335$ (0-$T$ uncompute) or $4{,}670$ ($2\times$ mirror),
+    trading higher carry-save ancilla width ($926$ qubits per round) against
+    Lee et al.'s compact $768$-qubit layout \cite{lee2021}.
+  \item \textbf{Canonical-NAF \texttt{secp256k1} modular arithmetic
+    (Section~\ref{sec:secp}):} We formally prove universal 2-stage folding
+    correctness for all $Z < p^2$ and quantify exact $T$-count and $T$-depth
+    improvements for standard-domain pseudo-Mersenne reduction and doubling. We
+    note explicitly that end-to-end Shor compilers \cite{haner2020,litinski2023,babbush2026}
+    amortize modular reduction within Montgomery or windowed point-addition
+    schedules; our NAF-CSA gadgets accelerate standard-domain modular primitives.
+  \item \textbf{Exact rational weight-6 qLDPC resource model
+    (Section~\ref{sec:qldpc}):} We evaluate rotated surface codes, IBM's Gross
+    code $[[144,12,12]]$ \cite{bravyi2024}, and frontier weight-6 qLDPC codes
+    in strictly zero-float rational arithmetic, documenting the physical
+    error-rate distance gap ($d \in [9,16]$ vs.\ $d \ge 21$ at $p=10^{-3}$),
+    $+50\%$ surgery routing overhead, non-planar connectivity, and the
+    $85.4\%$ magic-state factory bottleneck in 10-minute mempool attacks.
+\end{itemize}
+
+\section{Record 0-Ancilla In-Place SHA-256 Linear Layers}\label{sec:linear}
+
+The FIPS~180-4 SHA-256 compression function and message schedule invoke four
+$\F_2$-linear 32-bit diffusion maps:
+\begin{align*}
+  \Sigma_0(x) &= \ROTR^2(x) \oplus \ROTR^{13}(x) \oplus \ROTR^{22}(x), \\
+  \Sigma_1(x) &= \ROTR^6(x) \oplus \ROTR^{11}(x) \oplus \ROTR^{25}(x), \\
+  \sigma_0(x) &= \ROTR^7(x) \oplus \ROTR^{18}(x) \oplus \SHR^3(x), \\
+  \sigma_1(x) &= \ROTR^{17}(x) \oplus \ROTR^{19}(x) \oplus \SHR^{10}(x).
+\end{align*}
+Over $\F_2^{32}$, all four matrices $M \in \F_2^{32 \times 32}$ have full rank
+$32$ (matrix Hamming weights $96, 96, 93, 86$; inverse Hamming weights
+$544, 544, 525, 571$), so each admits a 0-ancilla reversible CNOT circuit.
+A 64-round SHA-256 block calls $\Sigma_0$ and $\Sigma_1$ 64 times each and
+$\sigma_0$ and $\sigma_1$ 48 times each (224 linear-layer calls per block; 448
+calls for 2-block \texttt{SHA256d}).
+
+\subsection{True Quantum CNOT DAG Depth and Universal Kernel Certification}
+Classical XOR-network synthesis often reports \emph{s-XOR fan-out depth},
+where only the target wire's depth advances per gate. On a quantum computer,
+however, a $\mathrm{CNOT}(c, t)$ gate locks \emph{both} control wire $c$ and
+target wire $t$; hence both advance to $\max(d[c], d[t]) + 1$. We optimize and
+formally certify this \emph{true quantum CNOT DAG depth} $d_q$, which matches
+OpenQASM~2.0 and Qiskit \texttt{QuantumCircuit.depth()} bit-for-bit.
+
+\begin{theorem}[Universal Linear-Layer Extensionality and Record Circuits]\label{thm:linear}
+In the Lean~4 modules \texttt{BtcQuantum.Linear32} and
+\texttt{BtcQuantum.Sha256LinearRecords}, let
+$f, g : \mathrm{BitVec}\;32 \to \mathrm{BitVec}\;32$ satisfy
+$f(x \oplus y) = f(x) \oplus f(y)$ and $g(x \oplus y) = g(x) \oplus g(y)$. If
+$f(e_i) = g(e_i)$ for all $32$ standard basis vectors $e_i = 1 \ll i$
+($i \in \{0,\dots,31\}$), then $f(x) = g(x)$ for all $2^{32}$ inputs
+$x \in \mathrm{BitVec}\;32$. Using this theorem, all $20$ circuits in
+Table~\ref{tab:linear} (four modes plus strict-$P=I$ exact inverses for each of
+$\Sigma_0, \Sigma_1, \sigma_0, \sigma_1$) are universally verified over
+$\mathrm{BitVec}\;32$, achieving:
+\begin{enumerate}
+  \item $19{,}584$ CNOTs per 64-round SHA-256 block (0 ancillas), saving
+    $1{,}296$ CNOTs vs.\ naive $+32$-ancilla out-of-place XOR ($20{,}880$) and
+    $37{,}072$ CNOTs ($-65.43\%$) vs.\ PLU Gaussian elimination ($56{,}656$);
+  \item $34{,}736$ CNOTs/block under strict identity wire ordering ($P=I$),
+    saving $35{,}744$ CNOTs ($-50.72\%$) vs.\ PLU ($70{,}480$);
+  \item true quantum CNOT DAG depths $14$--$19$, representing $7.50\times$ to
+    $9.40\times$ depth reduction relative to PLU ($105$--$161$).
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{All 20 certified 0-ancilla 32-qubit SHA-256 linear-layer CNOT circuits
+(universally proved over all $2^{32}$ states in Lean~4.37.0). Each entry gives
+$\text{CNOT} / d_q$, where $d_q$ is true quantum CNOT DAG depth. Exact
+strict-$P=I$ inverse circuits ($\Sigma_0^{-1}, \Sigma_1^{-1}, \sigma_0^{-1},
+\sigma_1^{-1}$) match the strict-$P=I$ Min-CNOT counts and depths.}
+\label{tab:linear}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrcccccc@{}}
+\toprule
+Map & Ones ($M / M^{-1}$) & Calls/Blk & PLU Free & PLU $P=I$ & \textbf{Min-CNOT Free} & \textbf{Min-Depth Free} & \textbf{Strict $P=I$} & \textbf{Strict $P=I$ Min-$d_q$} \\
+\midrule
+$\Sigma_0$ & 96 / 544 & 64 & 294 / 161 & 345 / 166 & \textbf{87 / 37} ($-70.41\%$) & \textbf{101 / 19} ($8.47\times$) & 166 / 45 & 226 / 30 \\
+$\Sigma_1$ & 96 / 544 & 64 & 220 / 105 & 286 / 114 & \textbf{99 / 27} ($-55.00\%$) & \textbf{104 / 14} ($7.50\times$) & 166 / 42 & 244 / 32 \\
+$\sigma_0$ & 93 / 525 & 48 & 247 / 138 & 307 / 147 & \textbf{90 / 32} ($-63.56\%$) & \textbf{97 / 17} ($8.12\times$) & 141 / 37 & 194 / 29 \\
+$\sigma_1$ & 86 / 571 & 48 & 248 / 141 & 320 / 147 & \textbf{70 / 31} ($-71.77\%$) & \textbf{101 / 15} ($9.40\times$) & 140 / 31 & 186 / 24 \\
+\midrule
+Sum (4 maps) & 371 / 2,184 & --- & 1,009 & 1,258 & \textbf{346} ($-65.71\%$) & 403 & 613 & 850 \\
+1-Block SHA-256 & 20,880 (+32 anc.) & 224 & 56,656 & 70,480 & \textbf{19,584} ($-65.43\%$) & 22,624 & 34,736 & 48,320 \\
+Bitcoin \texttt{SHA256d} & 41,760 (+32 anc.) & 448 & 113,312 & 140,960 & \textbf{39,168} ($-74{,}144$) & 45,248 & 69,472 & 96,640 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_sha256_linear_records.pdf}
+  \caption{Zero-ancilla 32-qubit SHA-256 linear-layer synthesis results.
+  (a)~Three of the four maps ($\Sigma_0, \sigma_0, \sigma_1$) use fewer CNOTs
+  in-place with zero ancillas than the number of ones in $M$, bringing the
+  64-round block total to $19{,}584$ vs.\ $20{,}880$ ($+32$-ancilla XOR) and
+  $56{,}656$ (PLU). (b)~True quantum CNOT DAG depth drops $7.50\times$ to
+  $9.40\times$ below PLU (down to $14$--$19$).}
+  \label{fig:linear}
+\end{figure}
+
+Figure~\ref{fig:linear} visualizes the Pareto improvement across all four maps.
+Because $\Sigma_0$, $\sigma_0$, and $\sigma_1$ exploit shared sub-expressions
+across rotated bit lanes in place, their Min-CNOT counts ($87 < 96$, $90 < 93$,
+$70 < 86$) beat the matrix Hamming weights directly with zero auxiliary qubits.
+
+\section{Exact \texorpdfstring{$\Z[\omega][1/2]$}{Z[omega][1/2]} Semantics for SHA-256 and RIPEMD-160}\label{sec:gadgets}
+
+To certify non-Clifford quantum gadgets without floating-point error, we
+formalize the exact cyclotomic ring $\Z[\omega][1/2]$ in
+\texttt{BtcQuantum.QuantumSemantics}, representing each element of $\Z[\omega]$
+as an integer 4-tuple $(a,b,c,d) \mapsto a + b\omega + c\omega^2 + d\omega^3$
+with $\omega = e^{i\pi/4}$ ($\omega^4 = -1$). Because
+$1/\sqrt{2} = (\omega - \omega^3)/2 \in \Z[\omega][1/2]$, every Clifford+$T$
+gate ($X, Z, H, S, S^\dagger, T, T^\dagger, \mathrm{CNOT}, \mathrm{CZ}$) and
+projective computational-basis measurement preserves exact dyadic cyclotomic
+amplitudes. Representing quantum states sparsely keeps intermediate
+superpositions tiny ($\le 8$ non-zero amplitudes during ripple-carry addition),
+enabling fast pure-kernel reduction.
+
+\subsection{Executable Measurement-Based Uncomputation and 3-Depth DAG Metrics}
+Every Gidney logical-AND uncomputation \cite{gidney2018} in our 22 gadget
+OpenQASM~2.0 circuits declares \texttt{creg m[1];} and emits explicit inline
+dynamic instructions:
+\begin{quote}\small\ttfamily
+h q[t]; measure q[t] -> m[0];\\
+if (m == 1) x q[t]; if (m == 1) cz q[a],q[b];
+\end{quote}
+with zero stubbed gate definitions. Following transparent dynamic-circuit
+reporting, we certify all three exact DAG depths for every circuit:
+\emph{logical depth} $d_{\mathrm{log}}$ (qubit-only dependencies),
+\emph{parallel dynamic depth} $d_{\mathrm{par}}$ (respecting
+$\texttt{measure} \to \texttt{creg} \to \texttt{if}$ causality with read-only
+classical fan-out), and \emph{OpenQASM/Qiskit depth} $d_{\mathrm{Qis}}$
+(serializing all writes and reads on shared \texttt{creg m[1]}).
+
+\begin{theorem}[Cyclotomic Gadget Certification and CSA Rollup]\label{thm:gadgets}
+In the Lean~4 modules \texttt{BtcQuantum.QuantumSemantics} and
+\texttt{BtcQuantum.BitcoinHashes}:
+\begin{enumerate}
+  \item Gidney's 17-gate $T$-depth-1 logical-AND (\texttt{gidney\_and\_td1})
+    and 13-gate compact $T$-depth-2 logical-AND (\texttt{gidney\_and}) compute
+    $|a, b, a \wedge b\rangle$ with exact phase $+1$, and measurement-based
+    uncomputation yields exact Born probability $P(0) = P(1) = 1/2$ with exact
+    phase-free restoration of $|a, b, 0\rangle$ on both measurement branches.
+  \item SHA-256 $\mathrm{Ch}(e,f,g) = g \oplus (e \wedge (f \oplus g))$,
+    $\mathrm{Maj}(a,b,c) = a \oplus ((b \oplus a) \wedge (c \oplus a))$, and
+    RIPEMD-160 $F_1,\dots,F_4$ each require \emph{only one} Gidney AND
+    ($4\,T$, $T\text{-depth}=1$), while RIPEMD-160 $F_0$ requires $0\,T$. All
+    seven gadgets and their 0-$T$ uncomputations are kernel-verified across all
+    $8$ inputs and both measurement branches.
+  \item The 12-qubit \texttt{gidney\_mod4\_adder\_td1} is exhaustively verified
+    over $\Z[\omega][1/2]$ across all $256$ inputs $(a,b) \in \{0,\dots,15\}^2$
+    and all $8$ measurement branches $(m_2,m_1,m_0) \in \{0,1\}^3$ ($2{,}048$
+    dynamic executions), with Born probability $1/8$ per branch and exact
+    carry/ancilla cleanup.
+  \item Pure-kernel FIPS~180-4 SHA-256 and RIPEMD-160 verify official NIST
+    vectors together with Bitcoin's Genesis Block header \texttt{SHA256d} and
+    Satoshi's 65-byte Genesis public-key \texttt{HASH160}:
+    \begin{align*}
+      \texttt{SHA256d}(\text{Genesis}) &= \texttt{\small 000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f}, \\
+      \texttt{HASH160}(\text{Satoshi}) &= \texttt{\small 62e907b15cbf27d5425399ebf6f0fb50ebb88f18}.
+    \end{align*}
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{Exact OpenQASM~2.0 AST and $\Z[\omega][1/2]$ metrics for certified
+SHA-256 and RIPEMD-160 gadgets. DAG depths list $(d_{\mathrm{log}} /
+d_{\mathrm{par}} / d_{\mathrm{Qis}})$.}
+\label{tab:gadgets}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Circuit & Verification Scope & $W$ & $T$ & $T$-depth & CNOT & Meas & DAG Depth ($d_{\mathrm{log}}/d_{\mathrm{par}}/d_{\mathrm{Qis}}$) \\
+\midrule
+\texttt{sha256\_ch\_1bit\_td1} & Exact $\Z[\omega][1/2]$ (8/8) & 5 & 4 & 1 & 13 & 0 & $15 / 15 / 15$ \\
+\texttt{sha256\_ch\_1bit\_uncomp} & Exact $\Z[\omega][1/2]$ (8$\times$2) & 5 & 4 & 1 & 16 & 1 & $19 / 20 / 21$ \\
+\texttt{sha256\_maj\_1bit\_td1} & Exact $\Z[\omega][1/2]$ (8/8) & 5 & 4 & 1 & 15 & 0 & $17 / 17 / 17$ \\
+\texttt{sha256\_maj\_1bit\_uncomp} & Exact $\Z[\omega][1/2]$ (8$\times$2) & 5 & 4 & 1 & 20 & 1 & $23 / 25 / 26$ \\
+\texttt{ripemd160\_f0\_1bit\_td1} & Exact $\Z[\omega][1/2]$ (8/8) & 4 & 0 & 0 & 3 & 0 & $3 / 3 / 3$ \\
+\texttt{ripemd160\_f1..f4\_1bit\_td1} & Exact $\Z[\omega][1/2]$ (4$\times$8) & 5 & 4 & 1 & 11--13 & 0 & $15\text{--}16 / 15\text{--}16 / 15\text{--}16$ \\
+\texttt{gidney\_mod4\_adder\_td1} & Exact $\Z[\omega][1/2]$ (256$\times$8) & 12 & 12 & 3 & 45 & 3 & $50 / 57 / 60$ \\
+\texttt{sha256\_ch\_32bit\_td1} & Strict OpenQASM~2.0 AST & 160 & 128 & 1 & 416 & 0 & $15 / 15 / 15$ \\
+\texttt{sha256\_maj\_32bit\_td1} & Strict OpenQASM~2.0 AST & 160 & 128 & 1 & 480 & 0 & $17 / 17 / 17$ \\
+\texttt{gidney\_mod32\_adder\_td1} & Strict OpenQASM~2.0 AST & 96 & 124 & 31 & 493 & 31 & $498 / 589 / 620$ \\
+\texttt{gidney\_mod32\_adder\_compact} & Strict OpenQASM~2.0 AST & 95 & 124 & 32 & 369 & 31 & $405 / 496 / 527$ \\
+\texttt{gidney\_mod32\_csa\_td1} & Strict OpenQASM~2.0 AST & 190 & 124 & 1 & 561 & 0 & $20 / 20 / 20$ \\
+\texttt{gidney\_mod32\_csa\_compact} & Strict OpenQASM~2.0 AST & 159 & 124 & 2 & 437 & 0 & $17 / 17 / 17$ \\
+\midrule
+\textbf{\texttt{sha256\_round\_csa\_td1}} & Strict AST + FIPS~180-4 & \textbf{926} & \textbf{1,248} & \textbf{36} & \textbf{5,248} & \textbf{62} & $\mathbf{591 / 831 / 894}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{remark}[Compact Mod-$2^{32}$ Adder AST Discovery]
+Direct OpenQASM~2.0 AST scheduling reveals that the 95-qubit
+\texttt{gidney\_mod32\_adder\_compact} (eliminating the extra \texttt{aux}
+qubit) achieves $T\text{-depth}=32$---only $+1$ layer above the 96-qubit
+\texttt{td1} variant's $31$---because the initial \texttt{h t; t t;} of all 31
+carry ANDs act on clean $|0\rangle$ targets in parallel in Layer~1, while
+saving 124 CNOTs ($369$ vs.\ $493$) and 93 logical DAG layers ($405$ vs.\ $498$).
+\end{remark}
+
+\subsection{Full 64-Round SHA-256, \texttt{SHA256d}, and \texttt{HASH160} Rollups}
+Each CSA-compressed SHA-256 round (\texttt{sha256\_round\_csa\_td1}) evaluates
+$\mathrm{Ch}$ and $\mathrm{Maj}$ in parallel ($1$ $T$-layer), compresses the
+five $T_1$ summands and $d+T_1$ / $T_1+T_2$ paths via 6 carry-save adders
+(4 $T$-layers after resolving wire contention between CSA4 and CSA5), and
+finishes with two parallel 32-bit Gidney carry-propagate adders ($31$
+$T$-layers), for $312$ Gidney ANDs ($1{,}248\,T$, $T\text{-depth}=36$, $62$
+measurements). Including 48 message-schedule words ($3 \times 31$ ANDs each)
+and 8 final feed-forward adders ($8 \times 31$ ANDs, parallel $T$-depth $31$),
+a full 64-round 1-block SHA-256 circuit uses $24{,}680$ ANDs = 98,720\,$T$
+and $T\text{-depth} = 64 \cdot 36 + 31 = 2{,}335$ (0-$T$ measurement uncompute),
+or $197{,}440\,T$ and $T\text{-depth} = 4{,}670$ under $2\times$ mirror
+uncomputation. As shown in Figure~\ref{fig:tdepth}(a), this is $30.1\times$
+shallower than Amy et al.~\cite{amy2016} ($70{,}400$) and $6.90\times$
+shallower than Lee et al.~\cite{lee2021} ($16{,}121$; $3.45\times$ under
+$2\times$ mirror), trading wider CSA ancilla registers against Lee et al.'s
+compact $768$-qubit footprint. Pairing our 1-AND CSA RIPEMD-160 rollup
+($96{,}984\,T$, $T\text{-depth}=5{,}216$) with 1-block SHA-256 gives
+195,704\,$T$ and $T\text{-depth}=\text{7,551}$ for Bitcoin \texttt{HASH160} on
+a 33-byte compressed public key, and $197{,}440\,T$ / $T\text{-depth}=4{,}670$
+for 2-block fixed-midstate \texttt{SHA256d} mining.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_sha256_secp256k1_tdepth.pdf}
+  \caption{Non-Clifford depth and count reductions. (a)~1-block SHA-256
+  $T$-depth drops from $70{,}400$ (Amy 2016) and $16{,}121$ (Lee 2021) to
+  $2{,}335$ (CSA-Gidney 0-$T$ uncompute) and $4{,}670$ ($2\times$ mirror).
+  (b)~Bitcoin \texttt{secp256k1} canonical-NAF folding and Wallace-CSA
+  reduction achieve $-32.94\%$ $T$-count on $y\cdot c$, $3.45\times$ shallower
+  $512 \to 256$ reduction ($810$ vs.\ $2{,}791$), and $3.04\times$ shallower
+  \texttt{DoubleModP} ($253$ vs.\ $768$, $-33.85\%\,T$).}
+  \label{fig:tdepth}
+\end{figure}
+
+\section{Canonical-NAF \texorpdfstring{\texttt{secp256k1}}{secp256k1} Modular Arithmetic}\label{sec:secp}
+
+Bitcoin's elliptic curve \texttt{secp256k1} is defined over $\F_p$ with the
+pseudo-Mersenne prime
+\[
+  p = 2^{256} - c, \qquad c = 2^{32} + 977 = 4{,}294{,}968{,}273.
+\]
+In positive binary, $c = 2^{32} + 2^9 + 2^8 + 2^7 + 2^6 + 2^4 + 1$ has Hamming
+weight $7$, with four consecutive ones at bit positions $6$--$9$. Passing to
+canonical signed-digit non-adjacent form (NAF) collapses that run into a single
+addition and subtraction:
+\[
+  c = 2^{32} + 2^{10} - 2^6 + 2^4 + 1 \qquad (\text{weight } 5,\text{ zero adjacent non-zero digits}).
+\]
+
+\begin{theorem}[Universal 2-Stage \texttt{secp256k1} NAF Reduction]\label{thm:secp}
+\mbox{}\par
+In the Lean~4 module \texttt{BtcQuantum.Secp256k1NAF}, define the two-stage folding map
+\begin{align*}
+  s_1 &= (Z \bmod 2^{256}) + \lfloor Z / 2^{256}\rfloor c, &
+  s_2 &= (s_1 \bmod 2^{256}) + \lfloor s_1 / 2^{256}\rfloor c,
+\end{align*}
+and set $\mathrm{reduce512To256}(Z) := s_2 - p$ if $s_2 \ge p$, else $s_2$.
+Then:
+\begin{enumerate}
+  \item For every $Z \in \mathbb{N}$,
+    $((Z \bmod 2^{256}) + \lfloor Z / 2^{256}\rfloor c) \bmod p = Z \bmod p$.
+  \item For every $Z < p^2$, we have $\lfloor s_1 / 2^{256}\rfloor \le c$,
+    $s_2 < 2p$, and therefore $\mathrm{reduce512To256}(Z) = Z \bmod p$ with a
+    single conditional subtraction.
+  \item For all $a, b < p$, $\mathrm{addModP}(a,b) = (a+b)\bmod p$ and
+    $\mathrm{doubleModP}(a) = (2a)\bmod p$.
+  \item Bitcoin's generator $G = (G_x, G_y)$ and doubled point
+    $2G = (2G_x, 2G_y)$ satisfy $y^2 \equiv x^3 + 7 \pmod p$ and the exact
+    tangent-line doubling identities through \texttt{reduce512To256},
+    \texttt{addModP}, and \texttt{doubleModP}.
+\end{enumerate}
+\end{theorem}
+
+Table~\ref{tab:secp} and Figure~\ref{fig:tdepth}(b) summarize the reversible
+Gidney-AND circuit costs. Eliminating two shifted partial products via
+canonical NAF cuts constant folding $y \cdot c$ from $1{,}536$ ANDs
+($6{,}144\,T$) to $1{,}030$ ANDs ($4{,}120\,T$, $-32.94\%$). Compressing the
+signed NAF partial products with a two's-complement-biased Wallace CSA tree and
+parallel CSWAP reduces $512 \to 256$ modular reduction $T$-depth from $2{,}791$
+to $810$ ($3.45\times$ shallower; Stage-1 $6.23\times$ shallower, $293$ vs.\
+$1{,}825$). Finally, \texttt{DoubleModP} ($2a \bmod p$) uses zero-cost wire
+shifting, a bit-4 carry-chain start (since $c \equiv 17 \pmod{32}$), and
+parallel CSWAP to reach $508$ ANDs ($2{,}032\,T$, $-33.85\%$) at
+$T\text{-depth}=253$ ($3.04\times$ shallower than general 3-CPA
+\texttt{AddModP}).
+
+\begin{table}[t]
+\centering
+\caption{Reversible \texttt{secp256k1} modular arithmetic circuit costs
+($p = 2^{256} - 2^{32} - 977$, Gidney logical-AND basis at $4\,T$ per AND).}
+\label{tab:secp}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Sub-Circuit & ANDs & $T$-count & $T$-depth & Improvement vs.\ Baseline \\
+\midrule
+Constant fold $y \cdot c$ --- Positive binary (7 terms, seq.) & 1,536 & 6,144 & 1,536 & Baseline \\
+Constant fold $y \cdot c$ --- Positive binary (7 terms, tree) & 1,536 & 6,144 & 768 & Tree baseline \\
+\textbf{Constant fold $y \cdot c$ --- Canonical NAF (5 terms)} & \textbf{1,030} & \textbf{4,120} & \textbf{774} & $\mathbf{-32.94\%}$ $T$-count ($-2{,}024\,T$) \\
+\midrule
+$512 \to 256$ $Z \bmod p$ --- Positive binary sequential & 2,791 & 11,164 & 2,791 & Baseline \\
+\textbf{$512 \to 256$ $Z \bmod p$ --- NAF + Wallace-CSA + CSWAP} & \textbf{2,757} & \textbf{11,028} & \textbf{810} & $\mathbf{3.45\times}$ shallower (Stage-1: $6.23\times$) \\
+\midrule
+256-bit \texttt{AddModP} --- General prime (3 CPAs) & 768 & 3,072 & 768 & General prime baseline \\
+\textbf{256-bit \texttt{AddModP} --- \texttt{secp256k1} ($+c$ + CSWAP)} & 768 & 3,072 & \textbf{513} & $\mathbf{-33.2\%}$ $T$-depth \\
+\textbf{256-bit \texttt{DoubleModP} ($2a \bmod p$) --- \texttt{secp256k1}} & \textbf{508} & \textbf{2,032} & \textbf{253} & $\mathbf{-33.85\%}$ $T$-count, $\mathbf{3.04\times}$ shallower \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Exact Zero-Float Weight-6 qLDPC Resource Bounds and Grover Resilience}\label{sec:qldpc}
+
+We formalize an exact integer and rational resource model in
+\texttt{BtcQuantum.BitcoinQLDPCModel} comparing the Babbush--Zalcman--Gidney
+(March 2026) low-gate \texttt{secp256k1} Shor benchmark ($L = 1{,}450$ logical
+qubits, $70\text{M}$ Toffolis) \cite{babbush2026} across uniform rotated
+surface codes ($2d^2$ physical qubits per logical qubit), IBM's Gross code
+$[[144,12,12]]$ \cite{bravyi2024}, and four weight-6 CSS qLDPC codes
+($[[154,22,9]]$, $[[210,30,10]]$, girth-8 $[[192,12,14]]$, and
+$[[210,10,16]]$). Every qLDPC block counts $2n$ physical qubits (data plus
+check ancillas) plus a conservative $+50\%$ ancilla-bridge surgery buffer;
+magic-state throughput is modeled via $15{,}000$-qubit Toffoli factories (1
+factory for a 24-hour offline exposed-key attack; 12 parallel factories =
+$180{,}000$ qubits for a 10-minute Bitcoin mempool attack).
+
+\begin{theorem}[qLDPC Memory Compression, Factory Dominance, and Grover Security]\label{thm:qldpc}
+In \texttt{BtcQuantum.BitcoinQLDPCModel}, all entries of Table~\ref{tab:qldpc}
+are certified in exact integer/rational arithmetic:
+\begin{enumerate}
+  \item \emph{Logical memory compression:} $[[154,22,9]]$ and $[[210,30,10]]$
+    ($14$ phys/log) achieve exact $63.00\times$ memory compression vs.\ Surface
+    $d=21$ ($882$ phys/log) and $12/7 \approx 1.71\times$ vs.\ IBM Gross ($24$
+    phys/log), while $[[192,12,14]]$ achieves $27.56\times$ at higher distance
+    $d = 14 > 12$ and $[[210,10,16]]$ achieves $21.00\times$ at $d=16$.
+  \item \emph{24-hour offline vs.\ 10-minute mempool regimes:} For a 24-hour
+    offline attack (1 factory), total qubits drop from $1{,}293{,}900$ (uniform
+    Surface $d=21$) to $45{,}870$ ($[[210,30,10]]$, $28.2\times$ lower) or
+    $84{,}696$ ($[[192,12,14]]$, $15.3\times$ lower). For a 10-minute mempool
+    attack (12 factories), factories consume $180{,}000 / 210{,}870 \approx
+    85.4\%$ of total qubits under $[[210,30,10]]$, proving that magic-state
+    distillation throughput---not logical memory---dominates sub-block-time
+    attacks.
+  \item \emph{Grover PoW and unspent \texttt{HASH160} resilience:} At Bitcoin
+    PoW difficulty $D = 2^{80}$, requiring $Q = \lfloor (\pi/4)2^{40}\rfloor =
+    863{,}554{,}413{,}064$ Grover iterations with our CSA-Gidney 2-block
+    \texttt{SHA256d} oracle ($197{,}440\,T$, $T\text{-depth}=4{,}670$), a
+    serial quantum miner requires $4.03 \times 10^{15}$ $T$-layers
+    ($127.79$ years per block at $1\,\mu\text{s}$ per $T$-layer), and beating
+    $600\,\text{s}$ requires $S^2 = 45{,}176{,}303{,}854{,}224 >
+    4.5 \times 10^{13}$ parallel quantum computers under Grover's quadratic
+    parallelization penalty. Unspent \texttt{HASH160} preimages require
+    $> 2^{97}\,T$-gates ($> 2 \times 10^{14}$ serial years).
+\end{enumerate}
+\end{theorem}
+
+\begin{table}[t]
+\centering
+\caption{Exact zero-float resource comparison for Babbush--Zalcman--Gidney
+(2026) low-gate \texttt{secp256k1} Shor ($1{,}450$ logical qubits, $70\text{M}$
+Toffolis). Note: Babbush--Zalcman--Gidney reach $<500{,}000$ qubits on planar
+surface codes via non-uniform distances and cultivation rather than uniform
+$d=21$. All $w=6$ qLDPC rows include $+50\%$ surgery overhead and require
+$p_{\mathrm{phys}} \lesssim 10^{-4}$ (or larger-$d$ blocks) and non-planar
+connectivity.}
+\label{tab:qldpc}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+QECC Code & $d$ & $kd^2/n$ & Phys/Log & Ratio vs.\ $d=21$ & Memory Phys & \textbf{24h Offline Total} & \textbf{10-Min Mempool Total} \\
+\midrule
+Surface Code $d=17$ & 17 & $1.0000$ & 578 & $1.53\times$ & 838,100 & 853,100 & 1,018,100 \\
+Surface Code $d=21$ & 21 & $1.0000$ & 882 & $1.00\times$ & 1,278,900 & 1,293,900 & 1,458,900 \\
+Surface Code $d=25$ & 25 & $1.0000$ & 1,250 & $0.71\times$ & 1,812,500 & 1,827,500 & 1,992,500 \\
+Surface Code $d=27$ & 27 & $1.0000$ & 1,458 & $0.60\times$ & 2,114,100 & 2,129,100 & 2,294,100 \\
+\midrule
+IBM Gross $[[144,12,12]]$ & 12 & $12.0000$ & 24 & $36.75\times$ & 34,848 & 67,272 & 232,272 \\
+$w=6$ qLDPC $[[154,22,9]]$ & 9 & $11.5714$ & \textbf{14} & $\mathbf{63.00\times}$ & 20,328 & 45,492 & 210,492 \\
+$w=6$ qLDPC $[[210,30,10]]$ & 10 & $\mathbf{14.2857}$ & \textbf{14} & $\mathbf{63.00\times}$ & 20,580 & \textbf{45,870} & \textbf{210,870} \\
+$w=6$ qLDPC $[[192,12,14]]$ & 14 & $12.2500$ & 32 & $27.56\times$ & 46,464 & \textbf{84,696} & 249,696 \\
+$w=6$ qLDPC $[[210,10,16]]$ & 16 & $12.1905$ & 42 & $21.00\times$ & 60,900 & 106,350 & 271,350 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{fig_btc_qldpc_resource_horizon.pdf}
+  \caption{Physical-qubit decomposition for Babbush--Zalcman--Gidney (2026)
+  low-gate \texttt{secp256k1} Shor ($1{,}450$ logical qubits, $70\text{M}$
+  Toffolis). (a)~In the 24-hour offline regime, $w=6$ qLDPC memory compression
+  lowers footprints up to $28.2\times$ (conditional on $p_{\mathrm{phys}}
+  \lesssim 10^{-4}$). (b)~In the 10-minute mempool regime, 12 parallel
+  magic-state factories consume $85.4\%$ ($180.0\text{k} / 210.9\text{k}$) of
+  the machine.}
+  \label{fig:qldpc}
+\end{figure}
+
+Figure~\ref{fig:qldpc} highlights the operational split: high-rate qLDPC memory
+dramatically shrinks long-horizon attacks on dormant exposed public keys
+(provided hardware fidelities support $d \in [10,16]$), whereas sub-block-time
+mempool interception remains fundamentally constrained by magic-state factory
+throughput.
+
+\section{Independent Multi-Language Verification Architecture}\label{sec:verify}
+
+To eliminate single-implementation trust, every claim in this manuscript is
+independently re-checked by four distinct toolchains in continuous integration:
+\begin{enumerate}
+  \item \textbf{Pure-Kernel Lean~4.37.0 (\texttt{BtcQuantum/*}):} Zero Mathlib
+    and zero compiler warnings, with no \texttt{sorry}, \texttt{admit},
+    \texttt{axiom}, \texttt{native\_decide}, or \texttt{bv\_decide}. The audit
+    file \texttt{BtcQuantum/Audit.lean} checks all 169 theorems with a
+    multi-line \texttt{\#print axioms} parser, confirming strict dependence on
+    \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
+  \item \textbf{Strict C99 (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}):}
+    Directly parses all 42 OpenQASM~2.0 circuits, rejects stubbed gates and
+    out-of-bounds register indices, verifies all 20 linear circuits over
+    $\F_2^{32}$, simulates all 14 1-bit gadgets and all $256 \times 8$ branches
+    of \texttt{gidney\_mod4\_adder\_td1} in exact $\Z[\omega][1/2]$, checks all
+    three DAG depths on all 22 gadgets, and passes an 8-case negative tamper suite.
+  \item \textbf{Pure-Stdlib Julia (\texttt{julia/verify\_btc\_quantum\_lean.jl}):}
+    Zero external packages, zero JSON reads; parses Lean~4 record modules
+    directly, checks all 20 linear circuits over $\F_2^{32}$, independently
+    computes Bitcoin Genesis \texttt{SHA256d} and Satoshi \texttt{HASH160},
+    verifies \texttt{secp256k1} $G \to 2G$ and $10{,}000$ randomized 512-bit
+    reductions in \texttt{BigInt}, and checks exact \texttt{Rational\{BigInt\}}
+    qLDPC and Grover bounds.
+  \item \textbf{Strictly Zero-Float Python:} The script
+    \texttt{python/verify\_btc\_quantum\_json.py} is self-AST audited for zero
+    float literals, zero \texttt{/} operators, and zero \texttt{float()} calls;
+    it verifies \texttt{data/SHA256SUMS} (46 files), 3-way
+    JSON $\leftrightarrow$ Lean $\leftrightarrow$ OpenQASM~2.0 sync, row-by-row
+    \texttt{-{}-check-paper} manuscript sync, and an 8-case negative tamper suite
+    ($16/16$ total negative tests).
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{aggarwal2018}
+D.~Aggarwal, G.~K.~Brennen, T.~Lee, M.~Santha, and M.~Tomamichel,
+\emph{Quantum attacks on Bitcoin, and how to protect against them},
+Ledger \textbf{3} (2018), 45--69, \texttt{arXiv:1710.10377}.
+
+\bibitem{amy2016}
+M.~Amy, O.~Di~Matteo, V.~Gheorghiu, M.~Mosca, A.~Parent, and J.~M.~Schanck,
+\emph{Estimating the cost of generic quantum pre-image attacks on SHA-2 and SHA-3},
+SAC 2016, LNCS \textbf{10532}, 317--337, \texttt{arXiv:1603.09383}.
+
+\bibitem{babbush2026}
+R.~Babbush, A.~Zalcman, C.~Gidney, et al.,
+\emph{Securing elliptic curve cryptocurrencies against quantum vulnerabilities: resource estimates and mitigations},
+preprint (March 2026), \texttt{arXiv:2603.28846}.
+
+\bibitem{bravyi2024}
+S.~Bravyi, A.~W.~Cross, J.~M.~Gambetta, D.~Maslov, P.~Rall, and T.~J.~Yoder,
+\emph{High-threshold and low-overhead fault-tolerant quantum memory},
+Nature \textbf{627} (2024), 778--782.
+
+\bibitem{gidney2018}
+C.~Gidney,
+\emph{Halving the cost of quantum addition},
+Quantum \textbf{2} (2018), 74, \texttt{arXiv:1709.06648}.
+
+\bibitem{haner2020}
+T.~H\"{a}ner, S.~Jaques, M.~Naehrig, M.~Roetteler, and M.~Soeken,
+\emph{Improved quantum circuits for elliptic curve discrete logarithms},
+PQCrypto 2020, LNCS \textbf{12100}, 425--444, \texttt{arXiv:2001.09580}.
+
+\bibitem{lee2021}
+J.~Lee, S.~Lee, Y.-S.~Lee, and D.~Choi,
+\emph{$T$-depth reduction method for efficient SHA-256 quantum circuit construction},
+ICISC 2021 / IET Information Security (2022).
+
+\bibitem{litinski2023}
+D.~Litinski,
+\emph{How to compute a 256-bit elliptic curve private key with only 50 million Toffoli gates},
+preprint (June 2023), \texttt{arXiv:2306.08585}.
+
+\bibitem{preston2022}
+R.~H.~Preston,
+\emph{Applying Grover's algorithm to hash functions: a software perspective},
+IEEE Trans.\ Quantum Eng.\ \textbf{3} (2022), 1--10, \texttt{arXiv:2202.10982}.
+
+\end{thebibliography}
+
+\end{document}

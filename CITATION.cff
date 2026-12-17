@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use these formally verified Bitcoin quantum circuits or proofs, please cite this work."
+title: "Pure-Kernel Lean 4 Certification of Bitcoin Quantum Circuits: Record In-Place SHA-256 Linear Layers, Canonical-NAF secp256k1 Reduction, and Weight-6 qLDPC Resource Bounds"
+version: "1.0.0"
+date-released: "2026-12-17"
+license: "MIT"
+authors:
+  - family-names: "Bešević"
+    given-names: "Ivan"
+    orcid: "https://orcid.org/0009-0004-4124-1465"
+    affiliation: "Independent Researcher"
+    email: "b.ivan.fr@gmail.com"
+keywords:
+  - "Bitcoin quantum cryptanalysis"
+  - "SHA-256"
+  - "RIPEMD-160"
+  - "secp256k1"
+  - "Lean 4"
+  - "OpenQASM 2.0"
+  - "quantum LDPC codes"
