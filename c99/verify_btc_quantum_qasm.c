@@ -296,6 +296,14 @@ static void trim_str(char *s) {
     while (n > 0 && isspace((unsigned char)s[n - 1])) s[--n] = '\0';
 }
 
+static void copy_cstr(char *dst, size_t cap, const char *src) {
+    if (cap == 0) return;
+    size_t n = strlen(src);
+    if (n >= cap) n = cap - 1;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
 static int parse_prim_kind(const char *name, OpKind *out, int *arity) {
     if (strcmp(name, "x") == 0) { *out = OP_X; *arity = 1; return 1; }
     if (strcmp(name, "z") == 0) { *out = OP_Z; *arity = 1; return 1; }
@@ -408,7 +416,7 @@ static int parse_qasm_file(const char *path, QasmCircuit *circ) {
             }
             GateDef *gd = &gdefs[ngdefs++];
             memset(gd, 0, sizeof(*gd));
-            strncpy(gd->name, gname, sizeof(gd->name) - 1);
+            copy_cstr(gd->name, sizeof(gd->name), gname);
 
             char param_buf[256];
             char *pstart = strstr(line + 5, gname) + strlen(gname);
@@ -423,8 +431,7 @@ static int parse_qasm_file(const char *path, QasmCircuit *circ) {
             char *tok = strtok(param_buf, ",");
             while (tok && np < 8) {
                 trim_str(tok);
-                strncpy(pnames[np++], tok, 31);
-                pnames[np - 1][31] = '\0';
+                copy_cstr(pnames[np++], 32, tok);
                 tok = strtok(NULL, ",");
             }
             gd->nparams = np;
@@ -453,13 +460,13 @@ static int parse_qasm_file(const char *path, QasmCircuit *circ) {
                     gd->body_kind[gd->nbody] = pk;
                     char a0[32] = {0}, a1[32] = {0};
                     if (ar == 1) {
-                        strncpy(a0, rest, 31); trim_str(a0);
+                        copy_cstr(a0, sizeof(a0), rest); trim_str(a0);
                     } else {
                         char *comma = strchr(rest, ',');
                         if (!comma) { fclose(fp); return 0; }
                         *comma = '\0';
-                        strncpy(a0, rest, 31); trim_str(a0);
-                        strncpy(a1, comma + 1, 31); trim_str(a1);
+                        copy_cstr(a0, sizeof(a0), rest); trim_str(a0);
+                        copy_cstr(a1, sizeof(a1), comma + 1); trim_str(a1);
                     }
                     int i0 = -1, i1 = -1;
                     for (int k = 0; k < np; ++k) {
