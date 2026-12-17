@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Automated 8-case C99 OpenQASM 2.0 negative tamper test suite.
+Automated 9-case C99 OpenQASM 2.0 negative tamper test suite.
 Verifies that c99/verify_btc_quantum_qasm strictly rejects every malformed,
-stubbed, out-of-bounds, or functionally corrupted OpenQASM 2.0 circuit.
+stubbed, out-of-bounds, or functionally corrupted OpenQASM 2.0 circuit
+(including the 926-qubit sha256_round_csa_td1.qasm full SHA-256 round).
 """
 
 import pathlib
@@ -31,7 +32,7 @@ def main() -> int:
         print(f"[ERROR] Missing compiled C99 binary: {BIN}", file=sys.stderr)
         return 1
 
-    print("=== Automated 8-Case C99 OpenQASM 2.0 Negative Tamper Suite ===")
+    print("=== Automated 9-Case C99 OpenQASM 2.0 Negative Tamper Suite ===")
     with tempfile.TemporaryDirectory() as tmp:
         tdir = pathlib.Path(tmp)
 
@@ -95,7 +96,14 @@ def main() -> int:
         run_expect_fail("8. Corrupted carry wire in gidney_mod4_adder_td1",
                         ["--check-mod4", str(p8)])
 
-    print("[PASS] ALL 8/8 C99 OpenQASM 2.0 negative tamper tests passed!")
+        # 9. Mutated gate inside 926-qubit sha256_round_csa_td1.qasm (preserves AST metrics, breaks 64-round SHA-256!)
+        r_src = (ROOT / "qasm/gadgets/sha256_round_csa_td1.qasm").read_text(encoding="utf-8")
+        p9 = tdir / "corrupt_sha256_round.qasm"
+        p9.write_text(r_src.replace("cx q[192],q[320];", "cx q[193],q[320];", 1), encoding="utf-8")
+        run_expect_fail("9. Mutated gate wire in 926-qubit sha256_round_csa_td1.qasm",
+                        ["--check-round", str(p9)])
+
+    print("[PASS] ALL 9/9 C99 OpenQASM 2.0 negative tamper tests passed!")
     return 0
 
 

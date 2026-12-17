@@ -1,4 +1,4 @@
-name: Verify Bitcoin Quantum Circuits & Pure-Kernel Lean 4.37.0 Proofs (v1.0.0)
+name: Verify Bitcoin Quantum Circuits & Pure-Kernel Lean 4.37.0 Proofs (v1.1.0)
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   lean:
-    name: Job 1 — Pure-Kernel Lean 4.37.0 Build & 169-Theorem Axiom Audit
+    name: Job 1 — Pure-Kernel Lean 4.37.0 Build & 193-Theorem Axiom Audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
           "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
       - name: Build pure-kernel Lean 4.37.0 proof library (zero Mathlib)
         run: lake build
-      - name: Multi-line #print axioms audit (169/169 theorems, strictly standard Lean axioms)
+      - name: Multi-line #print axioms audit (193/193 theorems, strictly standard Lean axioms)
         run: |
           lake env lean BtcQuantum/Audit.lean | tee /tmp/axioms.txt
           python3 - <<'PYEOF'
@@ -31,13 +31,13 @@ jobs:
               out,
               flags=re.S,
           )
-          assert len(entries) == 169, f"Expected 169 audited theorems, got {len(entries)}"
+          assert len(entries) == 193, f"Expected 193 audited theorems, got {len(entries)}"
           for name, raw in entries:
               axs = {a.strip() for a in raw.split(",") if a.strip()}
               if not axs.issubset(allowed):
                   print(f"ERROR: Non-standard axiom in {name}: {axs - allowed}")
                   sys.exit(1)
-          print(f"[PASS] All {len(entries)}/169 audited theorems depend strictly on standard Lean 4.37.0 axioms.")
+          print(f"[PASS] All {len(entries)}/193 audited theorems depend strictly on standard Lean 4.37.0 axioms.")
           PYEOF
       - name: Nested-comment-aware forbidden-token scan
         run: |
@@ -76,33 +76,33 @@ jobs:
           PYEOF
 
   c99:
-    name: Job 2 — Strict C99 Verifier (42/42 OpenQASM 2.0 + 8-Case Negative Suite, -Werror)
+    name: Job 2 — Strict C99 Verifier (42/42 Functional OpenQASM 2.0 + 9-Case Negative Suite, -Werror)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile strict C99 and verify all 42 OpenQASM 2.0 circuits directly
+      - name: Compile strict C99 and functionally verify all 42 OpenQASM 2.0 circuits directly
         run: |
           gcc -std=c99 -O2 -Wall -Wextra -Werror -o c99/verify_btc_quantum_qasm c99/verify_btc_quantum_qasm.c
           ./c99/verify_btc_quantum_qasm
-      - name: Run automated 8-case C99 OpenQASM 2.0 negative tamper suite
+      - name: Run automated 9-case C99 OpenQASM 2.0 negative tamper suite
         run: python3 python/test_c99_negative.py
 
   julia:
-    name: Job 3 — Pure-Stdlib Julia Verifier (Lean 4 Records + BigInt secp256k1 + Rational qLDPC)
+    name: Job 3 — Pure-Stdlib Julia Verifier (Lean 4 + BigInt secp256k1 + Machin Rational + 64-Rnd QASM)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
         with:
           version: "1.11"
-      - name: Run pure-stdlib Julia verifier directly on Lean 4 records
+      - name: Run pure-stdlib Julia verifier directly on Lean 4 records & OpenQASM 2.0
         run: julia --startup-file=no julia/verify_btc_quantum_lean.jl
 
   python:
-    name: Job 4 — Zero-Float Python Verifier (AST + SHA256SUMS + 3-Way Sync + --check-paper + 8 Negative)
+    name: Job 4 — Zero-Float Python Verifier (AST + SHA256SUMS + Machin + 3-Way + --check-paper + 9 Negative)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -111,7 +111,7 @@ jobs:
           python-version: "3.12"
       - name: Run strictly zero-float Python verifier with --check-paper
         run: python3 python/verify_btc_quantum_json.py --check-paper
-      - name: Run automated 8-case Python negative tamper suite
+      - name: Run automated 9-case Python negative tamper suite
         run: python3 python/test_python_negative.py
 
   paper:

@@ -812,19 +812,19 @@
   ],
   "grover_hash_and_pow_analysis": {
     "bitcoin_pow_2_80_difficulty": {
-      "grover_queries_exact": "863554413064",
+      "grover_queries_exact": "863554413089",
       "oracle_2blk_csa_t_count": 197440,
       "oracle_2blk_csa_t_depth": 4670,
-      "total_t_gates_0t_uncomp": "170500183315356160",
-      "total_t_depth_0t_uncomp": "4032799109008880",
-      "total_t_depth_2x_mirror": "8065598218017760",
+      "total_t_gates_0t_uncomp": "170500183320292160",
+      "total_t_depth_0t_uncomp": "4032799109125630",
+      "total_t_depth_2x_mirror": "8065598218251260",
       "serial_runtime_years_at_1us_per_Tlayer": "127.79",
       "serial_speedup_needed_for_600s_block": 6721332,
       "parallel_quantum_miners_needed_grover_S_squared": "45176303854224",
       "verdict": "QUANTUM-SAFE: Even with our 3.44x shallower CSA-Gidney SHA256d oracle at 1 us/T-layer, a single serial quantum miner takes ~127.8 years per block; beating 600s requires S^2 ~ 4.5e13 parallel quantum computers due to Grover's quadratic parallelization penalty!"
     },
     "bitcoin_p2wpkh_hash160_unspent": {
-      "grover_queries_exact": "949488118381946304095922",
+      "grover_queries_exact": "949488118409084645196998",
       "grover_queries_log2_approx": "79.65",
       "oracle_hash160_t_count": 195704,
       "oracle_hash160_t_depth": 7551,
@@ -843,9 +843,10 @@
     }
   },
   "honest_caveats": [
-    "Distance Gap: Strict w=6 qLDPC codes [[154,22,9]] (d=9), [[210,30,10]] (d=10), [[192,12,14]] (d=14), and [[210,10,16]] (d=16) achieve massive logical-memory compression (14 to 42 physical qubits per logical qubit including check ancillas vs 882-1,458 for d=21-27 rotated surface codes), but at p_phys = 10^-3 their code distances d in [9,16] are BELOW the d in [21,27] threshold needed for 70M-90M Toffolis (~10^-11 logical error/cycle). Realizing these footprints end-to-end requires either p_phys <= 10^-4 (trapped-ion/neutral-atom gate fidelities) or larger-distance d >= 22 w=6 qLDPC blocks.",
-    "Magic-State Factory Dominance: qLDPC codes compress logical MEMORY, NOT magic-state distillation factories. For a fast 10-minute Bitcoin mempool attack on Babbush-Gidney 2026 low-gate (70M Toffolis, 1,450 logical qubits), 12 parallel 15,000-qubit Toffoli factories consume 180,000 physical qubits regardless of memory code, whereas for a 24-hour offline attack on dormant P2PK keys, 1 factory (15,000 qubits) suffices and qLDPC memory compression cuts total physical qubits from ~1.29M (Surface d=21) down to ~45.8k ([[210,30,10]], 28.2x lower!) or ~84.7k ([[192,12,14]], 15.3x lower!) if p_phys supports d=10..14.",
-    "Non-Planar Connectivity & Surgery Overhead: Strict w=6 CSS qLDPC codes are non-planar (requiring biplanar couplers, neutral-atom shuttling, or photonic links) and incur ancilla-bridge/surgery routing overhead (modeled conservatively as +50% of memory physical qubits above) to address individual logical qubits inside multi-k code blocks.",
-    "Bitcoin Vulnerability Asymmetry: Exposed secp256k1 public keys (P2PK, reused P2PKH/P2WPKH, Taproot P2TR key-path) face a concrete Shor threat (<500k physical qubits on superconducting surface code per Babbush-Gidney 2026; potentially <100k-250k on high-fidelity qLDPC hardware), whereas unspent HASH160 addresses and SHA-256d Proof-of-Work mining remain astronomically resilient against Grover."
+    "Conditional Architectural Projections (Accounting Identities vs. Physical Feasibility): The Lean 4 proofs certify exact zero-float algebraic and arithmetic accounting identities of this resource model; they do NOT prove physical feasibility of building a fault-tolerant quantum computer or executing an attack within projected wall-clock times. Bitcoin is not at near-term physical risk.",
+    "Distance Gap: Strict w=6 qLDPC codes [[154,22,9]] (d=9), [[210,30,10]] (d=10), [[192,12,14]] (d=14), and [[210,10,16]] (d=16) achieve massive logical-memory compression (14 to 42 physical qubits per logical qubit including check ancillas vs 882-1,458 for d=21-27 rotated surface codes), but at p_phys = 10^-3 their code distances d in [9,16] are BELOW the d in [21,27] threshold needed for 70M-90M Toffolis (~10^-11 logical error/cycle). Realizing these conditional projections requires either unproven physical error rates p_phys <= 10^-4 or scaling w=6 families to d >= 21-25.",
+    "Magic-State Factory Dominance: qLDPC codes compress logical MEMORY, NOT magic-state distillation factories. For a fast 10-minute Bitcoin mempool attack on Babbush-Gidney 2026 low-gate (70M Toffolis, 1,450 logical qubits), 12 parallel 15,000-qubit Toffoli factories consume 180,000 physical qubits (85.4% of total) regardless of memory code, whereas for a 24-hour offline attack on dormant P2PK keys, 1 factory (15,000 qubits) suffices and qLDPC memory compression lowers conditional footprints from ~1.29M (Surface d=21) down to ~45.9k ([[210,30,10]], 28.2x lower) or ~84.7k ([[192,12,14]], 15.3x lower) strictly contingent on p_phys <= 10^-4 and real-time microsecond BP-OSD decoding.",
+    "Non-Planar Connectivity & Surgery Overhead: Strict w=6 CSS qLDPC codes are non-planar (requiring biplanar couplers, neutral-atom shuttling, or photonic links), require microsecond real-time BP-OSD decoding and magic-state routing, and incur ancilla-bridge/surgery overhead (modeled as +50% of memory physical qubits above) to address individual logical qubits inside multi-k code blocks.",
+    "Bitcoin Vulnerability Asymmetry: Long-term cryptanalytic attention belongs strictly to exposed secp256k1 public keys (P2PK, reused P2PKH/P2WPKH, Taproot P2TR key-path), whereas unspent HASH160 addresses and SHA-256d Proof-of-Work mining remain astronomically resilient against Grover by many orders of magnitude."
   ]
 }

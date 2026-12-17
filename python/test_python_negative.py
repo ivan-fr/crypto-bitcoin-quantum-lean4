@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Automated 8-case Python zero-float verifier negative tamper test suite.
-Combined with the 8-case C99 suite, gives 16/16 automated negative tamper tests.
+Automated 9-case Python zero-float verifier negative tamper test suite.
+Combined with the 9-case C99 suite, gives 18/18 automated negative tamper tests.
 """
 
 import pathlib
@@ -37,7 +37,7 @@ def run_expect_fail(label: str, repo_dir: pathlib.Path, extra: list[str] | None 
 
 
 def main() -> int:
-    print("=== Automated 8-Case Python Zero-Float Negative Tamper Suite ===")
+    print("=== Automated 9-Case Python Zero-Float Negative Tamper Suite ===")
     with tempfile.TemporaryDirectory() as tmp:
         tdir = pathlib.Path(tmp)
 
@@ -134,7 +134,18 @@ def main() -> int:
             raise AssertionError("AST zero-float guard failed to reject float literal!")
         print("  [PASS] Rejected tamper: 8. AST zero-float guard rejects float literal")
 
-    print("[PASS] ALL 8/8 Python zero-float negative tamper tests passed!")
+        # 9. Mutated Machin-certified Grover constant (863554413089 -> 863554413064) in paper & JSON
+        r9 = make_copy(tdir, "t9")
+        tex9 = r9 / "paper" / "Bitcoin_Quantum_Circuits_Lean4.tex"
+        if tex9.exists():
+            tex9.write_text(
+                tex9.read_text(encoding="utf-8").replace("863{,}554{,}413{,}089", "863{,}554{,}413{,}064", 1),
+                encoding="utf-8",
+            )
+        run_expect_fail("9. Mutated Machin Grover constant (863,554,413,089 -> 863,554,413,064) via --check-paper",
+                        r9, ["--check-paper"])
+
+    print("[PASS] ALL 9/9 Python zero-float negative tamper tests passed!")
     return 0
 
 

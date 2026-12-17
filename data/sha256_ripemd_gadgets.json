@@ -280,11 +280,11 @@
       "width": 926,
       "t_count": 1248,
       "t_depth": 36,
-      "cnot": 5248,
+      "cnot": 5658,
       "meas": 62,
-      "logical_depth": 591,
-      "dynamic_depth_parallel": 831,
-      "qasm_qiskit_depth": 894
+      "logical_depth": 594,
+      "dynamic_depth_parallel": 834,
+      "qasm_qiskit_depth": 897
     }
   },
   "full_primitive_rollups": {

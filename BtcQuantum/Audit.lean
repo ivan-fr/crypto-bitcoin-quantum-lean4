@@ -3,12 +3,12 @@ import BtcQuantum.Main
 /-!
 # BtcQuantum.Audit
 
-Machine-checked `#print axioms` audit across all 169 core theorems in
-`crypto-bitcoin-quantum-lean4` (`v1.0.0`). Every theorem MUST depend strictly
+Machine-checked `#print axioms` audit across all 193 core theorems in
+`crypto-bitcoin-quantum-lean4` (`v1.1.0`). Every theorem MUST depend strictly
 on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or none.
 -/
 
--- 1. Linear32 (11 theorems)
+-- 1. Linear32 (14 theorems)
 #print axioms BtcQuantum.rotr32_xor
 #print axioms BtcQuantum.shr32_xor
 #print axioms BtcQuantum.bigSigma0_xor
@@ -154,7 +154,30 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.sha256_1block_csa_rollup_and_baselines
 #print axioms BtcQuantum.bitcoin_hash_primitives_rollups
 
--- 8. BitcoinHashes (7 theorems)
+-- 8. LargeCircuitFunctional (21 theorems)
+#print axioms BtcQuantum.exact_gidneyAndTd1_sound
+#print axioms BtcQuantum.exact_gidneyAndCompact_sound
+#print axioms BtcQuantum.exact_gidneyAndUncomp_sound
+#print axioms BtcQuantum.gidney_compositional_soundness_general
+#print axioms BtcQuantum.gidney_compositional_soundness
+#print axioms BtcQuantum.gidney_carry_step_eq
+#print axioms BtcQuantum.nat_add_testBit_eq
+#print axioms BtcQuantum.gidney_ripple_adder_universal
+#print axioms BtcQuantum.gidney_mod32_adders_universal_all_2pow64
+#print axioms BtcQuantum.sha256_ch32_gidney_universal
+#print axioms BtcQuantum.sha256_maj32_gidney_universal
+#print axioms BtcQuantum.csa32_universal
+#print axioms BtcQuantum.sha256_t1_csa_5term_universal
+#print axioms BtcQuantum.sha256_round_csa_algebraic_universal
+#print axioms BtcQuantum.runBitmask_flatten
+#print axioms BtcQuantum.sha256_round_csa_td1_uncomp_count
+#print axioms BtcQuantum.gidney_mod32_adders_concrete_samples
+#print axioms BtcQuantum.sha256_round_csa_td1_nist_abc_round0
+#print axioms BtcQuantum.sha256_round_csa_td1_genesis_round0
+#print axioms BtcQuantum.sha256_round_csa_td1_quantum_abc_all_2pow62_branches
+#print axioms BtcQuantum.sha256_round_csa_td1_quantum_genesis_all_2pow62_branches
+
+-- 9. BitcoinHashes (7 theorems)
 #print axioms BtcQuantum.sha256_nist_empty
 #print axioms BtcQuantum.sha256_nist_abc
 #print axioms BtcQuantum.sha256_nist_448bit
@@ -163,7 +186,7 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.bitcoin_genesis_header_sha256d
 #print axioms BtcQuantum.satoshi_genesis_pubkey_hash160
 
--- 9. Secp256k1NAF (17 theorems)
+-- 10. Secp256k1NAF (17 theorems)
 #print axioms BtcQuantum.p_secp_pos
 #print axioms BtcQuantum.p_secp_hex_eq
 #print axioms BtcQuantum.c_secp_eq_decimal
@@ -182,7 +205,7 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.secp256k1_reduce512_tdepth_speedup
 #print axioms BtcQuantum.secp256k1_doublemodp_savings
 
--- 10. BitcoinQLDPCModel (9 theorems)
+-- 11. BitcoinQLDPCModel (12 theorems)
 #print axioms BtcQuantum.qldpc_phys_per_logical_exact
 #print axioms BtcQuantum.qldpc_memory_compression_ratios
 #print axioms BtcQuantum.qldpc_kd2_over_n_frontier
@@ -190,10 +213,13 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.bzg2026_low_gate_24h_speedups
 #print axioms BtcQuantum.bzg2026_low_gate_10min_factory_dominance
 #print axioms BtcQuantum.bzg2026_low_qubit_footprints
+#print axioms BtcQuantum.machinPiOver4_interval_valid
+#print axioms BtcQuantum.machinPiOver4_bracket_pow40
+#print axioms BtcQuantum.machinPiOver4_bracket_pow80
 #print axioms BtcQuantum.grover_bitcoin_pow_resilience
 #print axioms BtcQuantum.grover_bitcoin_hash160_resilience
 
--- 11. Main (4 master theorems)
+-- 12. Main (4 master theorems)
 #print axioms BtcQuantum.master_sha256_linear_records
 #print axioms BtcQuantum.master_quantum_gadgets_and_genesis_hashes
 #print axioms BtcQuantum.master_secp256k1_naf_modular

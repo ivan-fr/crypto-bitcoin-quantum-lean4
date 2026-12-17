@@ -1,6 +1,7 @@
 #!/usr/bin/env julia
-# Independent Pure-Stdlib Julia Verifier for crypto-bitcoin-quantum-lean4 (v1.0.0)
-# Zero external packages, zero JSON dependencies: parses BtcQuantum/Records/*.lean directly.
+# Independent Pure-Stdlib Julia Verifier for crypto-bitcoin-quantum-lean4 (v1.1.0)
+# Zero external packages, zero JSON dependencies: parses BtcQuantum/Records/*.lean
+# and large OpenQASM 2.0 circuits directly.
 
 using Printf
 
@@ -315,9 +316,33 @@ function verify_qldpc_rational_model()
         end
     end
 
-    # Grover PoW & HASH160 exact Rational{BigInt}
-    q_pow = BigInt(863554413064)
+    # Exact Machin rational enclosure of pi/4 = 4*atan(1/5) - atan(1/239) in Rational{BigInt}
+    function atan_series_rat(m::Int, terms::Int)
+        acc = BigInt(0) // BigInt(1)
+        mpow = BigInt(m)
+        m2 = BigInt(m) * BigInt(m)
+        for k in 0:(terms - 1)
+            term = BigInt(1) // (BigInt(2k + 1) * mpow)
+            acc = iseven(k) ? (acc + term) : (acc - term)
+            mpow *= m2
+        end
+        return acc
+    end
+    pi4_lo = BigInt(4) * atan_series_rat(5, 22) - atan_series_rat(239, 9)
+    pi4_hi = BigInt(4) * atan_series_rat(5, 23) - atan_series_rat(239, 8)
+    @assert pi4_lo < pi4_hi
+    q_pow_lo = floor(BigInt, pi4_lo * (BigInt(1) << 40))
+    q_pow_hi = floor(BigInt, pi4_hi * (BigInt(1) << 40))
+    @assert q_pow_lo == q_pow_hi == BigInt(863554413089)
+    q_h160_lo = floor(BigInt, pi4_lo * (BigInt(1) << 80))
+    q_h160_hi = floor(BigInt, pi4_hi * (BigInt(1) << 80))
+    @assert q_h160_lo == q_h160_hi == parse(BigInt, "949488118409084645196998")
+
+    # Grover PoW & HASH160 exact Rational{BigInt} using Machin-certified counts
+    q_pow = q_pow_lo
     td_pow = q_pow * BigInt(4670)
+    @assert q_pow * BigInt(197440) == BigInt(170500183320292160)
+    @assert td_pow == BigInt(4032799109125630)
     sec_yr = BigInt(31_557_600)
     yrs = td_pow // (sec_yr * BigInt(1_000_000))
     @assert yrs > BigInt(12779) // BigInt(100) && yrs < BigInt(12780) // BigInt(100)
@@ -325,18 +350,180 @@ function verify_qldpc_rational_model()
     @assert S == BigInt(6721332)
     @assert S * S == BigInt(45176303854224)
 
-    q_h160 = parse(BigInt, "949488118381946304095922")
+    q_h160 = q_h160_lo
     @assert q_h160 * BigInt(195704) > (BigInt(1) << 97)
     @assert (q_h160 * BigInt(7551)) // (sec_yr * BigInt(1_000_000)) > BigInt(2) * BigInt(10)^14
-    println("[PASS] Pure-Julia Rational{BigInt} qLDPC resource model & Grover PoW/HASH160 bounds verified.")
+    println("[PASS] Pure-Julia Rational{BigInt} Machin pi/4 enclosure, qLDPC model & Grover PoW/HASH160 bounds verified.")
+end
+
+# ---------------- 5. Independent Functional Execution of Large OpenQASM 2.0 Circuits ----------------
+
+function parse_gidney_qasm_ops(path::String)
+    lines = readlines(path)
+    ops = Tuple{Symbol,Int,Int,Int,Int}[]
+    i = 1
+    while i <= length(lines)
+        s = strip(lines[i])
+        if isempty(s) || startswith(s, "//") || startswith(s, "OPENQASM") ||
+           startswith(s, "include") || startswith(s, "gate ") || startswith(s, "qreg ") || startswith(s, "creg ")
+            i += 1
+            continue
+        end
+        m = match(r"^cx q\[(\d+)\],q\[(\d+)\];$", s)
+        if m !== nothing
+            push!(ops, (:cx, parse(Int, m.captures[1]), parse(Int, m.captures[2]), -1, -1))
+            i += 1; continue
+        end
+        m = match(r"^x q\[(\d+)\];$", s)
+        if m !== nothing
+            push!(ops, (:x, parse(Int, m.captures[1]), -1, -1, -1))
+            i += 1; continue
+        end
+        m = match(r"^gidney_and_td1 q\[(\d+)\],q\[(\d+)\],q\[(\d+)\],q\[(\d+)\];$", s)
+        if m !== nothing
+            push!(ops, (:and_td1, parse(Int, m.captures[1]), parse(Int, m.captures[2]),
+                        parse(Int, m.captures[3]), parse(Int, m.captures[4])))
+            i += 1; continue
+        end
+        m = match(r"^gidney_and(?:_compact)? q\[(\d+)\],q\[(\d+)\],q\[(\d+)\];$", s)
+        if m !== nothing
+            push!(ops, (:and_cmp, parse(Int, m.captures[1]), parse(Int, m.captures[2]),
+                        parse(Int, m.captures[3]), -1))
+            i += 1; continue
+        end
+        m = match(r"^h q\[(\d+)\];$", s)
+        if m !== nothing
+            t = parse(Int, m.captures[1])
+            m2 = match(r"^measure q\[(\d+)\] -> m\[0\];$", strip(lines[i + 1]))
+            m3 = match(r"^if \(m == 1\) x q\[(\d+)\];$", strip(lines[i + 2]))
+            m4 = match(r"^if \(m == 1\) cz q\[(\d+)\],q\[(\d+)\];$", strip(lines[i + 3]))
+            (m2 !== nothing && m3 !== nothing && m4 !== nothing &&
+             parse(Int, m2.captures[1]) == t && parse(Int, m3.captures[1]) == t) ||
+                error("Malformed uncompute block in $path at line $i")
+            push!(ops, (:uncomp, parse(Int, m4.captures[1]), parse(Int, m4.captures[2]), t, -1))
+            i += 4; continue
+        end
+        error("Unrecognized QASM line in $path:$i: $s")
+    end
+    return ops
+end
+
+function run_gidney_ops(ops::Vector{Tuple{Symbol,Int,Int,Int,Int}}, width::Int, init::BigInt)
+    bits = falses(width)
+    for q in 0:(width - 1)
+        bits[q + 1] = ((init >> q) & BigInt(1)) == BigInt(1)
+    end
+    for (kind, q0, q1, q2, q3) in ops
+        if kind === :x
+            bits[q0 + 1] = !bits[q0 + 1]
+        elseif kind === :cx
+            if bits[q0 + 1]
+                bits[q1 + 1] = !bits[q1 + 1]
+            end
+        elseif kind === :and_td1
+            (!bits[q2 + 1] && !bits[q3 + 1]) || error("and_td1 precondition failed")
+            if bits[q0 + 1] && bits[q1 + 1]
+                bits[q2 + 1] = true
+            end
+        elseif kind === :and_cmp
+            !bits[q2 + 1] || error("and_cmp precondition failed")
+            if bits[q0 + 1] && bits[q1 + 1]
+                bits[q2 + 1] = true
+            end
+        elseif kind === :uncomp
+            ab = bits[q0 + 1] && bits[q1 + 1]
+            bits[q2 + 1] == ab || error("uncomp precondition failed")
+            bits[q2 + 1] = false
+        end
+    end
+    return bits
+end
+
+function read_u32_bits(bits::BitVector, base::Int)
+    v = UInt32(0)
+    for i in 0:31
+        if bits[base + i + 1]
+            v |= (UInt32(1) << i)
+        end
+    end
+    return v
+end
+
+function verify_large_qasm_functional()
+    # 1. Both 32-bit Gidney adders (W=96 td1 & W=95 compact)
+    pairs = [
+        (UInt32(0), UInt32(0)), (UInt32(0xFFFFFFFF), UInt32(1)),
+        (UInt32(0xFFFFFFFF), UInt32(0xFFFFFFFF)), (UInt32(0x55555555), UInt32(0xAAAAAAAA)),
+        (UInt32(0x6a09e667), UInt32(0x428a2f98)), (UInt32(0x5be0cd19), UInt32(0x61626380))
+    ]
+    for (fname, w) in [("gidney_mod32_adder_td1.qasm", 96), ("gidney_mod32_adder_compact.qasm", 95)]
+        ops = parse_gidney_qasm_ops(joinpath(ROOT, "qasm", "gadgets", fname))
+        for (a, b) in pairs
+            init = BigInt(a) | (BigInt(b) << 32)
+            bits = run_gidney_ops(ops, w, init)
+            @assert read_u32_bits(bits, 0) == a
+            @assert read_u32_bits(bits, 32) == (a + b)
+            @assert !any(@view bits[65:w])
+        end
+    end
+
+    # 2. Full 64-round SHA-256 through actual 926-qubit sha256_round_csa_td1.qasm
+    round_ops = parse_gidney_qasm_ops(joinpath(ROOT, "qasm", "gadgets", "sha256_round_csa_td1.qasm"))
+    function sha256_via_qasm(msg::Vector{UInt8})
+        bitlen = UInt64(length(msg)) * UInt64(8)
+        buf = copy(msg)
+        push!(buf, 0x80)
+        while length(buf) % 64 != 56; push!(buf, 0x00); end
+        for sh in 56:-8:0; push!(buf, UInt8((bitlen >> sh) & 0xff)); end
+        H = UInt32[0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                   0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+        w = zeros(UInt32, 64)
+        for off in 1:64:length(buf)
+            for i in 0:15
+                w[i + 1] = (UInt32(buf[off + 4i]) << 24) | (UInt32(buf[off + 4i + 1]) << 16) |
+                           (UInt32(buf[off + 4i + 2]) << 8) | UInt32(buf[off + 4i + 3])
+            end
+            for i in 17:64
+                w[i] = w[i - 16] + small_sigma0(w[i - 15]) + w[i - 7] + small_sigma1(w[i - 2])
+            end
+            r = copy(H)
+            for rnd in 1:64
+                init = BigInt(0)
+                for idx in 1:8; init |= (BigInt(r[idx]) << (32 * (idx - 1))); end
+                init |= (BigInt(SHA256_K[rnd]) << 256) | (BigInt(w[rnd]) << 288)
+                bits = run_gidney_ops(round_ops, 926, init)
+                for idx in 1:8; @assert read_u32_bits(bits, 32 * (idx - 1)) == r[idx]; end
+                @assert read_u32_bits(bits, 256) == SHA256_K[rnd]
+                @assert read_u32_bits(bits, 288) == w[rnd]
+                @assert !any(@view bits[769:926])
+                new_e = read_u32_bits(bits, 576)
+                new_a = read_u32_bits(bits, 704)
+                r = UInt32[new_a, r[1], r[2], r[3], new_e, r[5], r[6], r[7]]
+            end
+            for idx in 1:8; H[idx] += r[idx]; end
+        end
+        out = UInt8[]
+        for x in H
+            push!(out, UInt8((x >> 24) & 0xff), UInt8((x >> 16) & 0xff), UInt8((x >> 8) & 0xff), UInt8(x & 0xff))
+        end
+        return out
+    end
+
+    @assert bytes_to_hex(sha256_via_qasm(Vector{UInt8}(codeunits("abc")))) ==
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    hdr = hex_to_bytes("01000000" * "00"^32 * "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a" * "29ab5f49ffff001d1dac2b7c")
+    @assert bytes_to_hex(reverse(sha256_via_qasm(sha256_via_qasm(hdr)))) ==
+            "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+    println("[PASS] Pure-Julia functional simulation of W=96/95 mod32 adders & 926-qubit 64-round SHA-256 ('abc' + Bitcoin Genesis) verified.")
 end
 
 function main()
-    println("=== Independent Pure-Stdlib Julia Verifier (Zero JSON, Zero External Packages) ===")
+    println("=== Independent Pure-Stdlib Julia Verifier (v1.1.0, Zero JSON, Zero External Packages) ===")
     verify_linear_lean_records()
     verify_bitcoin_hashes()
     verify_secp256k1_naf()
     verify_qldpc_rational_model()
+    verify_large_qasm_functional()
     println("[PASS] ALL JULIA VERIFICATION CHECKS PASSED!")
     flush(stdout)
 end

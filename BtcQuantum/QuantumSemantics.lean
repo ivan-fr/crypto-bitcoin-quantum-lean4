@@ -502,7 +502,7 @@ def metrics_mod32_adder_td1     : QasmCircuitMetrics := ⟨96,  124, 31, 493,  3
 def metrics_mod32_adder_compact : QasmCircuitMetrics := ⟨95,  124, 32, 369,  31, 405, 496, 527⟩
 def metrics_mod32_csa_td1       : QasmCircuitMetrics := ⟨190, 124,  1, 561,   0,  20,  20,  20⟩
 def metrics_mod32_csa_compact   : QasmCircuitMetrics := ⟨159, 124,  2, 437,   0,  17,  17,  17⟩
-def metrics_sha256_round_csa    : QasmCircuitMetrics := ⟨926, 1248, 36, 5248, 62, 591, 831, 894⟩
+def metrics_sha256_round_csa    : QasmCircuitMetrics := ⟨926, 1248, 36, 5658, 62, 594, 834, 897⟩
 
 /-- Compact 95-qubit Gidney mod-2^32 adder achieves `TD = 32` (only `+1` over 96-qubit `TD = 31`)
     while saving `124` CNOTs (`369` vs `493`) and `93` logical DAG layers (`405` vs `498`). -/
@@ -518,7 +518,7 @@ theorem mod32_adder_compact_vs_td1 :
 
 /-- Full 1-round CSA-Gidney `SHA-256` (`W=926, T=1248, TD=36, Meas=62`):
     `312` Gidney ANDs (`32 Ch + 32 Maj + 6·31 CSA + 2·31 CPA`), `62` measurement uncomputes,
-    and strict DAG ordering `logical (591) < dynamicParallel (831) < qasmQiskit (894)`. -/
+    and strict DAG ordering `logical (594) < dynamicParallel (834) < qasmQiskit (897)`. -/
 theorem sha256_round_csa_exact_composition :
     let roundAnds := 32 + 32 + 6 * 31 + 2 * 31
     roundAnds = 312 ∧

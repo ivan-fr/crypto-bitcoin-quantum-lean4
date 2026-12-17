@@ -5,6 +5,7 @@ import BtcQuantum.Records.SmallSigma0
 import BtcQuantum.Records.SmallSigma1
 import BtcQuantum.Sha256LinearRecords
 import BtcQuantum.QuantumSemantics
+import BtcQuantum.LargeCircuitFunctional
 import BtcQuantum.BitcoinHashes
 import BtcQuantum.Secp256k1NAF
 import BtcQuantum.BitcoinQLDPCModel
@@ -13,12 +14,16 @@ import BtcQuantum.BitcoinQLDPCModel
 # BtcQuantum.Main
 
 Master summary theorems unifying all four formal certification targets for
-`crypto-bitcoin-quantum-lean4` (`v1.0.0`):
+`crypto-bitcoin-quantum-lean4` (`v1.1.0`):
 1. All 20 verified 0-ancilla in-place 32-qubit `SHA-256` linear-layer circuits;
 2. Exact `ℤ[ω][1/2]` quantum semantics for `SHA-256` & `RIPEMD-160` Gidney gadgets,
-   exhaustive 256×8 `gidney_mod4_adder_td1`, and CSA-compressed `SHA-256`/`HASH160` rollups;
+   universal compositional soundness (`gidney_compositional_soundness`), universal
+   `n`-bit Gidney ripple-carry adder induction (`2^64` 32-bit inputs), universal
+   32-bit `Ch`/`Maj`/CSA theorems, and concrete pure-kernel execution of the
+   926-qubit `sha256_round_csa_td1` round across all `2^62` measurement branches;
 3. Universal `secp256k1` canonical-NAF 2-stage modular reduction, `DoubleModP`, and `G → 2G`;
-4. Exact zero-float weight-6 qLDPC vs surface-code resource bounds and Grover resilience.
+4. Exact zero-float conditional weight-6 qLDPC vs surface-code accounting identities
+   and Machin-certified `π/4` rational enclosures for Grover PoW / `HASH160` resilience.
 -/
 
 namespace BtcQuantum
@@ -26,7 +31,7 @@ namespace BtcQuantum
 open BtcQuantum.Records
 
 /-- Master Theorem 1: Universal correctness & invertibility of all 4 SHA-256 linear maps
-    with 0-ancilla record CNOT count `19,584 < 20,880 < 56,656` and quantum DAG depths `14..19`. -/
+    with 0-ancilla constructive CNOT count `19,584 < 20,880 < 56,656` and quantum DAG depths `14..19`. -/
 theorem master_sha256_linear_records :
     (∀ x : BitVec 32, evalLinearCircuit BigSigma0.minCnotGates BigSigma0.minCnotPerm x = bigSigma0 x) ∧
     (∀ x : BitVec 32, evalLinearCircuit BigSigma1.minCnotGates BigSigma1.minCnotPerm x = bigSigma1 x) ∧
@@ -44,18 +49,28 @@ theorem master_sha256_linear_records :
    SmallSigma0.invStrictId_left_inv, SmallSigma1.invStrictId_left_inv,
    sha256_block_min_cnot_eq⟩
 
-/-- Master Theorem 2: Exact `ℤ[ω][1/2]` gadget semantics, Bitcoin Genesis `SHA256d`,
-    Satoshi's Genesis `HASH160`, and CSA `SHA-256` (`98,720 T`, `TD=2,335`) & `HASH160` (`195,704 T`, `TD=7,551`). -/
+/-- Master Theorem 2: Exact `ℤ[ω][1/2]` gadget semantics, universal `n`-bit Gidney adders,
+    concrete 926-qubit `sha256_round_csa_td1` round verification, Bitcoin Genesis `SHA256d`,
+    and Satoshi's Genesis `HASH160`. -/
 theorem master_quantum_gadgets_and_genesis_hashes :
     (∀ a b m : Bool,
       let idx := (if a then 1 else 0) + (if b then 2 else 0)
       let (ok, st) := gidneyAndUncomputeBranch 0 1 2 m (gidneyAndTd1 0 1 2 3 (SparseState.basis idx))
       ok = true ∧ SparseState.isBranchBasis idx 1 st = true) ∧
+    (∀ a b : BitVec 32,
+      runBitmask (gidneyRippleAdderOps true 32) (a.toNat ||| (b.toNat <<< 32)) =
+        some (a.toNat ||| ((a + b).toNat <<< 32))) ∧
+    (checkSha256RoundConcrete
+      0x6a09e667 0xbb67ae85 0x3c6ef372 0xa54ff53a
+      0x510e527f 0x9b05688c 0x1f83d9ab 0x5be0cd19
+      0x428a2f98 0x61626380 = true) ∧
     (bitcoinBlockHashHex bitcoinGenesisHeader80 =
       "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f") ∧
     (hash160Hex satoshiGenesisPubkey65 = "62e907b15cbf27d5425399ebf6f0fb50ebb88f18") ∧
     (metrics_sha256_round_csa.tCount = 1248 ∧ metrics_sha256_round_csa.tDepth = 36) :=
   ⟨gidney_and_uncompute_born_half_both_branches,
+   gidney_mod32_adders_universal_all_2pow64.1,
+   sha256_round_csa_td1_nist_abc_round0,
    bitcoin_genesis_header_sha256d.2,
    satoshi_genesis_pubkey_hash160.2,
    ⟨rfl, rfl⟩⟩
@@ -73,20 +88,23 @@ theorem master_secp256k1_naf_modular :
    secp256k1_double_mod_exact,
    secp256k1_2G_on_curve⟩
 
-/-- Master Theorem 4: Exact zero-float qLDPC resource bounds vs Babbush–Zalcman–Gidney (2026)
-    and Grover PoW / `HASH160` cryptographic resilience. -/
+/-- Master Theorem 4: Exact zero-float conditional qLDPC accounting identities vs
+    Babbush–Zalcman–Gidney (2026) and Machin-certified Grover PoW / `HASH160` lower bounds. -/
 theorem master_bitcoin_qldpc_and_grover :
     totalAttackPhys surfaceD21 1450 1 = 1293900 ∧
     totalAttackPhys qldpc210_30_10 1450 1 = 45870 ∧
     totalAttackPhys qldpc192_12_14 1450 1 = 84696 ∧
     totalAttackPhys qldpc210_30_10 1450 12 = 210870 ∧
     180000 * 1000 > 853 * totalAttackPhys qldpc210_30_10 1450 12 ∧
+    ((863554413089 : Int) * (machinPiOver4Lo.den : Int) ≤ machinPiOver4Lo.num * (2 ^ 40 : Int) ∧
+     machinPiOver4Hi.num * (2 ^ 40 : Int) < (863554413090 : Int) * (machinPiOver4Hi.den : Int)) ∧
     groverPowQueries * 4670 * 100 > 12779 * (secondsPerYear * 1000000) :=
   ⟨bzg2026_low_gate_24h_footprints.2.1,
    bzg2026_low_gate_24h_footprints.2.2.2.2.2.2.1,
    bzg2026_low_gate_24h_footprints.2.2.2.2.2.2.2.1,
    bzg2026_low_gate_10min_factory_dominance.2.2.2.1,
    bzg2026_low_gate_10min_factory_dominance.2.2.2.2.2.2.1,
-   grover_bitcoin_pow_resilience.2.2.1⟩
+   machinPiOver4_bracket_pow40,
+   grover_bitcoin_pow_resilience.2.2.2.1⟩
 
 end BtcQuantum

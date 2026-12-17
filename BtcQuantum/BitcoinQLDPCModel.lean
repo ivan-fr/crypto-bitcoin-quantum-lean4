@@ -1,12 +1,23 @@
 /-!
 # BtcQuantum.BitcoinQLDPCModel
 
-Exact zero-float integer and cross-multiplied rational resource bounds comparing
+Exact zero-float integer and cross-multiplied rational **accounting identities**
+for conditional architectural resource projections comparing
 Babbush–Zalcman–Gidney (March 2026, `arXiv:2603.28846`) low-gate `secp256k1`
-Shor attacks (`1,450` logical qubits, `70M` Toffolis) across rotated surface
+Shor circuits (`1,450` logical qubits, `70M` Toffolis) across rotated surface
 codes (`d = 17, 21, 25, 27`), IBM Gross `[[144,12,12]]`, and weight-6 qLDPC
 codes (`[[154,22,9]]`, `[[210,30,10]]`, `[[192,12,14]]`, `[[210,10,16]]`),
-together with exact Grover PoW (`D = 2^80`) and unspent `HASH160` bounds.
+together with exact Machin-certified `π/4` rational enclosures for Grover PoW
+(`D = 2^80`) and unspent `HASH160` lower bounds.
+
+**Scope Note:** Lean 4 formally certifies the exact algebraic and arithmetic
+accounting identities of this resource model (and the exact Machin rational
+enclosure of `π/4`). It does **not** prove physical feasibility of building a
+fault-tolerant quantum computer or executing an attack within projected
+wall-clock times; all qLDPC physical-qubit figures are conditional architectural
+projections contingent on unproven physical error rates (`p_phys ≤ 10^-4` for
+`d ∈ [9,16]` or scaling `w = 6` families to `d ≥ 21–25`), non-planar
+connectivity, microsecond real-time BP-OSD decoding, and magic-state routing.
 -/
 
 namespace BtcQuantum
@@ -38,11 +49,11 @@ def qldpc210_10_16 : QeccCode := ⟨210, 10, 16, 6, 420, true⟩
 def memTotalPhys (c : QeccCode) (logicalQubits : Nat) : Nat :=
   ceilDiv logicalQubits c.k * c.totalPhysPerBlock
 
-/-- Conservative `+50%` ancilla-bridge/surgery overhead for multi-`k` qLDPC codes. -/
+/-- Modeled `+50%` ancilla-bridge/surgery overhead for multi-`k` qLDPC codes. -/
 def qldpcSurgeryBuffer (c : QeccCode) (logicalQubits : Nat) : Nat :=
   if c.isQldpc then memTotalPhys c logicalQubits / 2 else 0
 
-/-- Total attack footprint = memory + qLDPC surgery buffer + magic-state factories (`15,000` phys/factory). -/
+/-- Conditional attack footprint = memory + qLDPC surgery buffer + magic-state factories (`15,000` phys/factory). -/
 def totalAttackPhys (c : QeccCode) (logicalQubits factories : Nat) : Nat :=
   memTotalPhys c logicalQubits + qldpcSurgeryBuffer c logicalQubits + factories * 15000
 
@@ -69,7 +80,7 @@ theorem qldpc_memory_compression_ratios :
     24 * 7 = 12 * 14 := by
   decide
 
-/-- Exact encoding efficiency `k * d^2 / n` (`100/7` for `[[210,30,10]]` beats IBM Gross `12`). -/
+/-- Exact encoding efficiency `k * d^2 / n` (`100/7` for `[[210,30,10]]` exceeds IBM Gross `12`). -/
 theorem qldpc_kd2_over_n_frontier :
     qldpc210_30_10.k * qldpc210_30_10.d ^ 2 * 7 = 100 * qldpc210_30_10.nData ∧
     qldpc192_12_14.k * qldpc192_12_14.d ^ 2 * 4 = 49 * qldpc192_12_14.nData ∧
@@ -79,8 +90,8 @@ theorem qldpc_kd2_over_n_frontier :
       ibmGross.k * ibmGross.d ^ 2 * qldpc210_10_16.nData := by
   decide
 
-/-- Babbush–Zalcman–Gidney (2026) low-gate (`1,450` logical qubits, `70M` Toffolis)
-    24-hour offline attack (`1` factory = `15,000` phys qubits) exact footprints. -/
+/-- Conditional Babbush–Zalcman–Gidney (2026) low-gate (`1,450` logical qubits, `70M` Toffolis)
+    24-hour offline projection (`1` factory = `15,000` phys qubits) exact arithmetic identities. -/
 theorem bzg2026_low_gate_24h_footprints :
     totalAttackPhys surfaceD17 1450 1 = 853100 ∧
     totalAttackPhys surfaceD21 1450 1 = 1293900 ∧
@@ -93,7 +104,7 @@ theorem bzg2026_low_gate_24h_footprints :
     totalAttackPhys qldpc210_10_16 1450 1 = 106350 := by
   decide
 
-/-- 24-hour offline compression ratios vs uniform Surface `d = 21` (`1,293,900`):
+/-- Conditional 24-hour offline compression ratios vs uniform Surface `d = 21` (`1,293,900`):
     `[[210,30,10]]` is `28.2×` lower (`45,870`) and `[[192,12,14]]` is `15.3×` lower (`84,696`). -/
 theorem bzg2026_low_gate_24h_speedups :
     1293900 * 10 ≥ 282 * 45870 ∧
@@ -101,8 +112,8 @@ theorem bzg2026_low_gate_24h_speedups :
     1293900 * 10 ≥ 121 * 106350 := by
   decide
 
-/-- Babbush–Zalcman–Gidney (2026) low-gate 10-minute mempool attack (`12` parallel factories = `180,000` phys qubits)
-    exact footprints and factory-dominance theorem (`180,000 / 210,870 > 85.3%`, exact `85.36%`). -/
+/-- Conditional Babbush–Zalcman–Gidney (2026) low-gate 10-minute mempool projection (`12` parallel factories = `180,000` phys qubits)
+    exact footprints and factory-dominance accounting identity (`180,000 / 210,870 > 85.3%`, exact `85.36%`). -/
 theorem bzg2026_low_gate_10min_factory_dominance :
     totalAttackPhys surfaceD21 1450 12 = 1458900 ∧
     totalAttackPhys ibmGross 1450 12 = 232272 ∧
@@ -114,7 +125,7 @@ theorem bzg2026_low_gate_10min_factory_dominance :
     180000 * 1000 < 854 * totalAttackPhys qldpc210_30_10 1450 12 := by
   decide
 
-/-- Babbush–Zalcman–Gidney (2026) low-qubit (`1,200` logical qubits, `90M` Toffolis, `15` factories for 10-min) exact footprints. -/
+/-- Conditional Babbush–Zalcman–Gidney (2026) low-qubit (`1,200` logical qubits, `90M` Toffolis, `15` factories for 10-min) exact footprints. -/
 theorem bzg2026_low_qubit_footprints :
     totalAttackPhys surfaceD21 1200 1 = 1073400 ∧
     totalAttackPhys qldpc210_30_10 1200 1 = 40200 ∧
@@ -124,18 +135,106 @@ theorem bzg2026_low_qubit_footprints :
     225000 * 1000 > 899 * totalAttackPhys qldpc210_30_10 1200 15 := by
   decide
 
+/-! ### Exact Machin-Certified Rational Enclosure of `π/4` (Zero Floating-Point Rounding)
+
+Using Machin's identity `π/4 = 4·arctan(1/5) - arctan(1/239)` and the strictly
+alternating Taylor series `arctan(1/m) = ∑_{k=0}^∞ (-1)^k / ((2k+1)·m^(2k+1))`
+for `m ≥ 5`:
+- Any even partial sum `S_{2r}(m)` is a strict lower bound on `arctan(1/m)`;
+- Any odd partial sum `S_{2r+1}(m)` is a strict upper bound on `arctan(1/m)`.
+Hence `4·S_22(5) - S_9(239) < π/4 < 4·S_23(5) - S_8(239)` provides >30 exact decimal
+digits of `π/4`, certifying both `⌊(π/4)·2^40⌋` and `⌊(π/4)·2^80⌋` exactly!
+-/
+
+/-- Exact reduced rational number `num / den` (`den > 0`). -/
+structure ExactRat where
+  num : Int
+  den : Nat
+  deriving Repr, DecidableEq
+
+namespace ExactRat
+
+def norm (n : Int) (d : Nat) : ExactRat :=
+  let g := Nat.gcd n.natAbs d
+  if g == 0 then ⟨n, d⟩ else ⟨n / (g : Int), d / g⟩
+
+def add (x y : ExactRat) : ExactRat :=
+  norm (x.num * (y.den : Int) + y.num * (x.den : Int)) (x.den * y.den)
+
+def sub (x y : ExactRat) : ExactRat :=
+  norm (x.num * (y.den : Int) - y.num * (x.den : Int)) (x.den * y.den)
+
+def scaleInt (c : Int) (x : ExactRat) : ExactRat :=
+  norm (c * x.num) x.den
+
+/-- `n`-term alternating Taylor partial sum `∑_{k=0}^{n-1} (-1)^k / ((2k+1)·m^(2k+1))` for `arctan(1/m)`. -/
+def atanPartialSum (m terms : Nat) : ExactRat :=
+  let rec go (k : Nat) (mPow : Nat) (acc : ExactRat) : ExactRat :=
+    match k with
+    | 0 => acc
+    | k' + 1 =>
+      let idx := terms - k
+      let termDen := (2 * idx + 1) * mPow
+      let termNum : Int := if idx % 2 == 0 then 1 else -1
+      go k' (mPow * m * m) (add acc ⟨termNum, termDen⟩)
+  go terms m ⟨0, 1⟩
+
+end ExactRat
+
+/-- Exact Machin lower bound `4·S_22(5) - S_9(239) < π/4` (>30 exact decimal digits). -/
+def machinPiOver4Lo : ExactRat :=
+  ExactRat.sub (ExactRat.scaleInt 4 (ExactRat.atanPartialSum 5 22))
+               (ExactRat.atanPartialSum 239 9)
+
+/-- Exact Machin upper bound `π/4 < 4·S_23(5) - S_8(239)` (>30 exact decimal digits). -/
+def machinPiOver4Hi : ExactRat :=
+  ExactRat.sub (ExactRat.scaleInt 4 (ExactRat.atanPartialSum 5 23))
+               (ExactRat.atanPartialSum 239 8)
+
+/-- Positive denominators and strict interval ordering `machinPiOver4Lo < machinPiOver4Hi`. -/
+theorem machinPiOver4_interval_valid :
+    machinPiOver4Lo.den > 0 ∧
+    machinPiOver4Hi.den > 0 ∧
+    machinPiOver4Lo.num * (machinPiOver4Hi.den : Int) <
+      machinPiOver4Hi.num * (machinPiOver4Lo.den : Int) := by
+  decide +kernel
+
+/-- Exact Machin-certified integer bracket for `(π/4)·2^40`:
+    `863,554,413,089 ≤ machinPiOver4Lo · 2^40 < (π/4)·2^40 < machinPiOver4Hi · 2^40 < 863,554,413,090`,
+    proving `⌊(π/4)·2^40⌋ = 863,554,413,089` and `⌈(π/4)·2^40⌉ = 863,554,413,090`. -/
+theorem machinPiOver4_bracket_pow40 :
+    (863554413089 : Int) * (machinPiOver4Lo.den : Int) ≤
+      machinPiOver4Lo.num * (2 ^ 40 : Int) ∧
+    machinPiOver4Hi.num * (2 ^ 40 : Int) <
+      (863554413090 : Int) * (machinPiOver4Hi.den : Int) := by
+  decide +kernel
+
+/-- Exact Machin-certified integer bracket for `(π/4)·2^80`:
+    `949,488,118,409,084,645,196,998 ≤ machinPiOver4Lo · 2^80 < (π/4)·2^80 < machinPiOver4Hi · 2^80 < 949,488,118,409,084,645,196,999`,
+    proving `⌊(π/4)·2^80⌋ = 949,488,118,409,084,645,196,998`. -/
+theorem machinPiOver4_bracket_pow80 :
+    (949488118409084645196998 : Int) * (machinPiOver4Lo.den : Int) ≤
+      machinPiOver4Lo.num * (2 ^ 80 : Int) ∧
+    machinPiOver4Hi.num * (2 ^ 80 : Int) <
+      (949488118409084645196999 : Int) * (machinPiOver4Hi.den : Int) := by
+  decide +kernel
+
 /-! ### Exact Grover PoW (`D = 2^80`) and Unspent `HASH160` Resilience Theorems -/
 
-/-- Exact Grover query count `⌊(π/4)·2^40⌋ = 863,554,413,064` for Bitcoin PoW difficulty `D = 2^80`. -/
-def groverPowQueries : Nat := 863554413064
+/-- Exact Machin-certified Grover query count `⌊(π/4)·2^40⌋ = 863,554,413,089` for Bitcoin PoW difficulty `D = 2^80`. -/
+def groverPowQueries : Nat := 863554413089
+
+/-- Exact Machin-certified Grover query count `⌊(π/4)·2^80⌋ = 949,488,118,409,084,645,196,998` for unspent `HASH160`. -/
+def groverHash160Queries : Nat := 949488118409084645196998
 
 /-- Seconds per Julian year (`365.25 * 86400 = 31,557,600`). -/
 def secondsPerYear : Nat := 31557600
 
 /-- Exact CSA-Gidney 2-block `SHA256d` Grover PoW bounds (`T_oracle = 197,440`, `TD_oracle = 4,670`):
-    - Total `T-gates` (0-T uncompute): `170,500,183,315,356,160`
-    - Total `T-depth` (0-T uncompute): `4,032,799,109,008,880`
-    - Serial runtime at `1 μs / T-layer`: `> 127.79` years per block
+    - Total `T-gates` (0-T uncompute): `170,500,183,320,292,160`
+    - Total `T-depth` (0-T uncompute): `4,032,799,109,125,630`
+    - Total `T-depth` (2× mirror): `8,065,598,218,251,260`
+    - Serial runtime at `1 μs / T-layer`: `> 127.79` years per block (`127.7916...`)
     - Required serial speedup for `600 s` block: `6,721,332`
     - Parallel quantum miners required (Grover `S^2` penalty): `45,176,303,854,224 > 4.5 × 10^13`. -/
 theorem grover_bitcoin_pow_resilience :
@@ -143,8 +242,9 @@ theorem grover_bitcoin_pow_resilience :
     let totalTD := groverPowQueries * 4670
     let speedup600s := ceilDiv totalTD 600000000
     let parallelMiners := speedup600s * speedup600s
-    totalT = 170500183315356160 ∧
-    totalTD = 4032799109008880 ∧
+    totalT = 170500183320292160 ∧
+    totalTD = 4032799109125630 ∧
+    2 * totalTD = 8065598218251260 ∧
     totalTD * 100 > 12779 * (secondsPerYear * 1000000) ∧
     totalTD * 100 < 12780 * (secondsPerYear * 1000000) ∧
     speedup600s = 6721332 ∧
@@ -153,12 +253,11 @@ theorem grover_bitcoin_pow_resilience :
   decide
 
 /-- Exact unspent Bitcoin `HASH160` (`RIPEMD-160(SHA-256(pk))`) Grover preimage bounds
-    (`Q = 949,488,118,381,946,304,095,922`, `T_oracle = 195,704`, `TD_oracle = 7,551`):
-    Total `T-gates > 2^97` and serial runtime at `1 μs / T-layer > 2 × 10^14` years. -/
+    (`Q = 949,488,118,409,084,645,196,998`, `T_oracle = 195,704`, `TD_oracle = 7,551`):
+    Total `T-gates > 2^97`, total `T-depth > 2^92`, and serial runtime at `1 μs / T-layer > 2 × 10^14` years. -/
 theorem grover_bitcoin_hash160_resilience :
-    let q := 949488118381946304095922
-    let totalT := q * 195704
-    let totalTD := q * 7551
+    let totalT := groverHash160Queries * 195704
+    let totalTD := groverHash160Queries * 7551
     totalT > 2 ^ 97 ∧
     totalTD > 2 ^ 92 ∧
     totalTD > 2 * 10 ^ 14 * (secondsPerYear * 1000000) := by

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent Strictly Zero-Float Python 3 Verifier for crypto-bitcoin-quantum-lean4 (v1.0.0).
+Independent Strictly Zero-Float Python 3 Verifier for crypto-bitcoin-quantum-lean4 (v1.1.0).
 
 Uses ONLY int and fractions.Fraction (AST-verified zero float literals, zero '/'
 true-division operators, and zero float() calls in this script!).
@@ -10,8 +10,10 @@ Verifies:
   2. SHA-256 manifest integrity (data/SHA256SUMS across 4 JSONs + 42 QASM files);
   3. Complete 3-way synchronization: data/*.json <-> BtcQuantum/**/*.lean <-> qasm/**/*.qasm
      across all 42 OpenQASM 2.0 circuits (including exact 3 DAG depth definitions);
-  4. Exact zero-float secp256k1 NAF & qLDPC Fraction resource model consistency;
-  5. Optional --check-paper mode verifying every numerical table row in
+  4. Independent functional execution of large OpenQASM 2.0 circuits (gidney_mod32_adder_td1/compact
+     and 64-round SHA-256 chained through 926-qubit sha256_round_csa_td1.qasm on NIST "abc" & Genesis);
+  5. Exact zero-float secp256k1 NAF, qLDPC Fraction resource model, and Machin pi/4 rational enclosure;
+  6. Optional --check-paper mode verifying every numerical table row and Machin Grover constant in
      paper/Bitcoin_Quantum_Circuits_Lean4.tex against certified data.
 """
 
@@ -393,7 +395,182 @@ def verify_secp256k1_and_qldpc(root: pathlib.Path) -> tuple[dict, dict]:
     fac_share = Fraction(180000, pc["besevic_210_30_10"]["total_phys_10min_attack"])
     if not (Fraction(853, 1000) < fac_share < Fraction(854, 1000)):
         raise AssertionError("10-min factory share mismatch")
+    # Verify Machin pi/4 rational enclosure & exact Grover PoW / HASH160 counts (ZERO floats!)
+    def atan_series_frac(m: int, terms: int) -> Fraction:
+        acc = Fraction(0, 1)
+        mpow = m
+        m2 = m * m
+        for k in range(terms):
+            term = Fraction(1, (2 * k + 1) * mpow)
+            acc = acc + term if (k % 2 == 0) else acc - term
+            mpow *= m2
+        return acc
+
+    pi4_lo = 4 * atan_series_frac(5, 22) - atan_series_frac(239, 9)
+    pi4_hi = 4 * atan_series_frac(5, 23) - atan_series_frac(239, 8)
+    if not (pi4_lo < pi4_hi):
+        raise AssertionError("Machin pi/4 interval invalid")
+    q40_lo = (pi4_lo * (1 << 40)).numerator // (pi4_lo * (1 << 40)).denominator
+    q40_hi = (pi4_hi * (1 << 40)).numerator // (pi4_hi * (1 << 40)).denominator
+    if not (q40_lo == q40_hi == 863554413089):
+        raise AssertionError(f"Machin pi/4 * 2^40 bracket mismatch: {q40_lo}..{q40_hi}")
+    q80_lo = (pi4_lo * (1 << 80)).numerator // (pi4_lo * (1 << 80)).denominator
+    q80_hi = (pi4_hi * (1 << 80)).numerator // (pi4_hi * (1 << 80)).denominator
+    if not (q80_lo == q80_hi == 949488118409084645196998):
+        raise AssertionError(f"Machin pi/4 * 2^80 bracket mismatch: {q80_lo}..{q80_hi}")
+
+    gpow = qldpc["grover_hash_and_pow_analysis"]["bitcoin_pow_2_80_difficulty"]
+    if int(gpow["grover_queries_exact"]) != q40_lo:
+        raise AssertionError("JSON grover_queries_exact != Machin-certified 863554413089")
+    if int(gpow["total_t_gates_0t_uncomp"]) != q40_lo * 197440:
+        raise AssertionError("JSON total_t_gates_0t_uncomp mismatch")
+    if int(gpow["total_t_depth_0t_uncomp"]) != q40_lo * 4670:
+        raise AssertionError("JSON total_t_depth_0t_uncomp mismatch")
+    if int(gpow["total_t_depth_2x_mirror"]) != 2 * q40_lo * 4670:
+        raise AssertionError("JSON total_t_depth_2x_mirror mismatch")
+    speedup = (q40_lo * 4670 + 600000000 - 1) // 600000000
+    if gpow["serial_speedup_needed_for_600s_block"] != speedup or int(gpow["parallel_quantum_miners_needed_grover_S_squared"]) != speedup * speedup:
+        raise AssertionError("JSON Grover PoW speedup/S^2 mismatch")
+
+    gh160 = qldpc["grover_hash_and_pow_analysis"]["bitcoin_p2wpkh_hash160_unspent"]
+    if int(gh160["grover_queries_exact"]) != q80_lo:
+        raise AssertionError("JSON HASH160 grover_queries_exact != Machin-certified 949488118409084645196998")
     return secp, qldpc
+
+
+def verify_large_qasm_functional_py(root: pathlib.Path) -> None:
+    def parse_ops(path: pathlib.Path) -> list[tuple]:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        ops: list[tuple] = []
+        i = 0
+        while i < len(lines):
+            s = lines[i].strip()
+            if not s or s.startswith(("//", "OPENQASM", "include", "gate ", "qreg ", "creg ")):
+                i += 1
+                continue
+            m = re.match(r"^cx q\[(\d+)\],q\[(\d+)\];$", s)
+            if m:
+                ops.append(("cx", int(m.group(1)), int(m.group(2))))
+                i += 1
+                continue
+            m = re.match(r"^x q\[(\d+)\];$", s)
+            if m:
+                ops.append(("x", int(m.group(1))))
+                i += 1
+                continue
+            m = re.match(r"^gidney_and_td1 q\[(\d+)\],q\[(\d+)\],q\[(\d+)\],q\[(\d+)\];$", s)
+            if m:
+                ops.append(("and_td1", int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))))
+                i += 1
+                continue
+            m = re.match(r"^gidney_and(?:_compact)? q\[(\d+)\],q\[(\d+)\],q\[(\d+)\];$", s)
+            if m:
+                ops.append(("and_cmp", int(m.group(1)), int(m.group(2)), int(m.group(3))))
+                i += 1
+                continue
+            m = re.match(r"^h q\[(\d+)\];$", s)
+            if m:
+                t = int(m.group(1))
+                m2 = re.match(r"^measure q\[(\d+)\] -> m\[0\];$", lines[i + 1].strip())
+                m3 = re.match(r"^if \(m == 1\) x q\[(\d+)\];$", lines[i + 2].strip())
+                m4 = re.match(r"^if \(m == 1\) cz q\[(\d+)\],q\[(\d+)\];$", lines[i + 3].strip())
+                if not (m2 and m3 and m4 and int(m2.group(1)) == t and int(m3.group(1)) == t):
+                    raise AssertionError(f"Malformed uncompute block in {path} at line {i + 1}")
+                ops.append(("uncomp", int(m4.group(1)), int(m4.group(2)), t))
+                i += 4
+                continue
+            raise AssertionError(f"Unrecognized line in {path}:{i + 1}: {s}")
+        return ops
+
+    def sim(ops: list[tuple], init: int) -> int:
+        s = init
+        for op in ops:
+            k = op[0]
+            if k == "x":
+                s ^= (1 << op[1])
+            elif k == "cx":
+                if (s >> op[1]) & 1:
+                    s ^= (1 << op[2])
+            elif k == "and_td1":
+                _, a, b, t, aux = op
+                if ((s >> t) & 1) != 0 or ((s >> aux) & 1) != 0:
+                    raise AssertionError("and_td1 precondition failed")
+                if ((s >> a) & 1) and ((s >> b) & 1):
+                    s ^= (1 << t)
+            elif k == "and_cmp":
+                _, a, b, t = op
+                if ((s >> t) & 1) != 0:
+                    raise AssertionError("and_cmp precondition failed")
+                if ((s >> a) & 1) and ((s >> b) & 1):
+                    s ^= (1 << t)
+            elif k == "uncomp":
+                _, a, b, t = op
+                ab = ((s >> a) & 1) & ((s >> b) & 1)
+                if ((s >> t) & 1) != ab:
+                    raise AssertionError("uncomp precondition failed")
+                if ab:
+                    s ^= (1 << t)
+        return s
+
+    # 1. Both 32-bit Gidney adders
+    for fname in ("gidney_mod32_adder_td1.qasm", "gidney_mod32_adder_compact.qasm"):
+        ops = parse_ops(root.joinpath("qasm", "gadgets", fname))
+        for a, b in [(0, 0), (0xFFFFFFFF, 1), (0xFFFFFFFF, 0xFFFFFFFF), (0x6a09e667, 0x428a2f98)]:
+            out = sim(ops, a | (b << 32))
+            if (out & 0xFFFFFFFF) != a or ((out >> 32) & 0xFFFFFFFF) != ((a + b) & 0xFFFFFFFF) or (out >> 64) != 0:
+                raise AssertionError(f"{fname} functional mismatch")
+
+    # 2. Full 64-round SHA-256 through actual 926-qubit sha256_round_csa_td1.qasm
+    round_ops = parse_ops(root.joinpath("qasm", "gadgets", "sha256_round_csa_td1.qasm"))
+    sha_k = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ]
+
+    def sha256_via_qasm(msg: bytes) -> bytes:
+        bitlen = len(msg) * 8
+        buf = bytearray(msg) + bytearray([0x80])
+        while len(buf) % 64 != 56:
+            buf.append(0)
+        buf += bitlen.to_bytes(8, "big")
+        h_vec = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+                 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]
+        for off in range(0, len(buf), 64):
+            w = [int.from_bytes(buf[off + 4 * j : off + 4 * j + 4], "big") for j in range(16)]
+            for j in range(16, 64):
+                s0w = rotr32(w[j - 15], 7) ^ rotr32(w[j - 15], 18) ^ (w[j - 15] >> 3)
+                s1w = rotr32(w[j - 2], 17) ^ rotr32(w[j - 2], 19) ^ (w[j - 2] >> 10)
+                w.append((w[j - 16] + s0w + w[j - 7] + s1w) & 0xFFFFFFFF)
+            r = list(h_vec)
+            for rnd in range(64):
+                init = 0
+                for idx in range(8):
+                    init |= (r[idx] << (32 * idx))
+                init |= (sha_k[rnd] << 256) | (w[rnd] << 288)
+                out = sim(round_ops, init)
+                if (out & ((1 << 320) - 1)) != init or (out >> 768) != 0:
+                    raise AssertionError(f"sha256_round_csa_td1 corrupted inputs or leaked ancillas on round {rnd}")
+                new_e = (out >> 576) & 0xFFFFFFFF
+                new_a = (out >> 704) & 0xFFFFFFFF
+                r = [new_a, r[0], r[1], r[2], new_e, r[4], r[5], r[6]]
+            h_vec = [(h_vec[idx] + r[idx]) & 0xFFFFFFFF for idx in range(8)]
+        return b"".join(x.to_bytes(4, "big") for x in h_vec)
+
+    if sha256_via_qasm(b"abc").hex() != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad":
+        raise AssertionError("Python 64-round QASM SHA-256('abc') mismatch")
+    gen_hdr = bytes.fromhex(
+        "01000000" + "00" * 32
+        + "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"
+        + "29ab5f49ffff001d1dac2b7c"
+    )
+    if sha256_via_qasm(sha256_via_qasm(gen_hdr))[::-1].hex() != "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f":
+        raise AssertionError("Python 192-round QASM Bitcoin Genesis SHA256d mismatch")
 
 
 def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, qldpc: dict) -> None:
@@ -415,7 +592,7 @@ def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, ql
         (r"gidney\\_mod4\\_adder\\_td1.*12.*12.*3.*45.*3.*50.*57.*60", "Table 2 mod4 adder row"),
         (r"gidney\\_mod32\\_adder\\_td1.*96.*124.*31.*493.*31.*498.*589.*620", "Table 2 mod32 adder td1 row"),
         (r"gidney\\_mod32\\_adder\\_compact.*95.*124.*32.*369.*31.*405.*496.*527", "Table 2 mod32 adder compact row"),
-        (r"sha256\\_round\\_csa\\_td1.*926.*1,248.*36.*5,248.*62.*591.*831.*894", "Table 2 sha256_round_csa_td1 row"),
+        (r"sha256\\_round\\_csa\\_td1.*926.*1,248.*36.*5,658.*62.*594.*834.*897", "Table 2 sha256_round_csa_td1 row"),
         (r"98,720.*2,335", "SHA-256 1-block CSA totals"),
         (r"195,704.*7,551", "Bitcoin HASH160 CSA totals"),
         # Table 3: secp256k1 NAF modular arithmetic
@@ -429,9 +606,11 @@ def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, ql
         (r"210,30,10.*14.*20,580.*45,870.*210,870", "Table 4 [[210,30,10]] row"),
         (r"192,12,14.*32.*46,464.*84,696.*249,696", "Table 4 [[192,12,14]] row"),
         (r"210,10,16.*42.*60,900.*106,350.*271,350", "Table 4 [[210,10,16]] row"),
-        # Headline Bitcoin hashes & Grover PoW
+        # Headline Bitcoin hashes & Machin-certified Grover PoW / HASH160
         (r"000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f", "Bitcoin Genesis SHA256d hash"),
         (r"62e907b15cbf27d5425399ebf6f0fb50ebb88f18", "Satoshi Genesis pubkey HASH160"),
+        (r"863,554,413,089", "Machin-certified exact Grover PoW queries floor((pi/4)*2^40)"),
+        (r"949,488,118,409,084,645,196,998", "Machin-certified exact Grover HASH160 queries floor((pi/4)*2^80)"),
         (r"127\.79", "Grover PoW 127.79 years/block"),
         (r"85\.4\\%", "10-minute mempool 85.4% factory share"),
     ]
@@ -439,6 +618,13 @@ def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, ql
     for pat, label in required_rows:
         if not re.search(pat, tex):
             raise AssertionError(f"Paper table/claim verification FAILED for: {label}")
+    forbidden_stale = [
+        (r"863,554,413,064", "stale v1.0.0 rounded Grover PoW constant"),
+        (r"949,488,118,381,946,304,095,922", "stale v1.0.0 rounded Grover HASH160 constant"),
+    ]
+    for pat, label in forbidden_stale:
+        if re.search(pat, tex):
+            raise AssertionError(f"Paper table/claim verification FAILED (found forbidden {label})")
     print(f"[PASS] --check-paper verified all {len(required_rows)}/{len(required_rows)} manuscript table rows & headline claims!")
 
 
@@ -463,7 +649,10 @@ def main() -> int:
     print("[PASS] 22/22 SHA-256 & RIPEMD-160 gadget circuits synced (JSON <-> OpenQASM 2.0) across all 3 DAG depths.")
 
     secp, qldpc = verify_secp256k1_and_qldpc(root)
-    print("[PASS] secp256k1 NAF & qLDPC exact Fraction resource model verified.")
+    print("[PASS] secp256k1 NAF, qLDPC exact Fraction model & Machin pi/4 rational enclosure verified.")
+
+    verify_large_qasm_functional_py(root)
+    print("[PASS] Functional simulation of W=96/95 mod32 adders & 926-qubit 64-round SHA-256 ('abc' + Genesis) verified.")
 
     if args.check_paper:
         verify_paper_tables(root, lin, gad, secp, qldpc)
