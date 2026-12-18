@@ -15,7 +15,7 @@ import BtcQuantum.BitcoinQLDPCModel
 # BtcQuantum.Main
 
 Master summary theorems unifying all formal certification targets for
-`crypto-bitcoin-quantum-lean4` (`v1.2.0`):
+`crypto-bitcoin-quantum-lean4` (`v1.2.1`):
 1. All 20 verified 0-ancilla in-place 32-qubit `SHA-256` linear-layer circuits;
 2. Exact `ℤ[ω][1/2]` quantum semantics for `SHA-256` & `RIPEMD-160` Gidney gadgets,
    universal compositional soundness (`gidney_compositional_soundness`), universal
@@ -23,12 +23,18 @@ Master summary theorems unifying all formal certification targets for
    32-bit `Ch`/`Maj`/CSA theorems, and concrete pure-kernel execution of the
    926-qubit `sha256_round_csa_td1` round;
 3. Universal `secp256k1` canonical-NAF 2-stage modular reduction, `DoubleModP`, and `G → 2G`;
-4. Exact zero-float conditional weight-6 qLDPC vs surface-code accounting identities
-   and Machin-certified `π/4` rational enclosures for Grover PoW / `HASH160` resilience;
+4. Exact zero-float **conditional** arithmetic accounting identities for weight-6 qLDPC vs.
+   surface-code projections (conditioned on stated architectural and physical baseline costs:
+   `15,000`-qubit factory footprint, `1 μs` cycle/`T`-layer time, `+50%` surgery buffer, and
+   code rate `k/n` — clearly distinguished from an unconditional end-to-end physical hardware
+   certification) and Machin-certified `π/4` rational enclosures for Grover PoW / `HASH160`;
 5. **Universal concrete 926-qubit `sha256_round_csa_td1` certification across ALL `2^320`
-   inputs × ALL `2^62` measurement branches (`2^382` combinations)** AND **complete reversible
-   64-round `SHA-256` & 2- and 3-compression Bitcoin `SHA256d` Bennett Grover phase oracles**
-   with universal disentanglement & zero-restoration across arbitrary `ℤ[ω][1/2]` superpositions!
+   inputs × ALL `2^62` measurement branches (`2^382` combinations)**, **universal concrete
+   256-bit Bitcoin Core inclusive PoW `hash ≤ target` Gidney comparator (`src/pow.cpp`,
+   accepting `hash < target` and exact boundary `hash = target` with zero extra T-gates or
+   ancillas)**, AND **complete reversible 64-round `SHA-256` & 2- and 3-compression Bitcoin
+   `SHA256d` Bennett Grover phase oracles** with universal disentanglement & zero-restoration
+   across arbitrary `ℤ[ω][1/2]` superpositions!
 -/
 
 namespace BtcQuantum
@@ -93,8 +99,10 @@ theorem master_secp256k1_naf_modular :
    secp256k1_double_mod_exact,
    secp256k1_2G_on_curve⟩
 
-/-- Master Theorem 4: Exact zero-float conditional qLDPC accounting identities vs
-    Babbush–Zalcman–Gidney (2026) and Machin-certified Grover PoW / `HASH160` lower bounds. -/
+/-- Master Theorem 4: Exact zero-float conditional arithmetic accounting identities for qLDPC
+    vs. Babbush–Zalcman–Gidney (2026) conditioned on stated architectural/physical baseline costs
+    (factory footprint, cycle time, surgery buffer, code rate — distinct from unconditional physical
+    hardware certification), plus Machin-certified Grover PoW / `HASH160` lower bounds. -/
 theorem master_bitcoin_qldpc_and_grover :
     totalAttackPhys surfaceD21 1450 1 = 1293900 ∧
     totalAttackPhys qldpc210_30_10 1450 1 = 45870 ∧
@@ -112,10 +120,12 @@ theorem master_bitcoin_qldpc_and_grover :
    machinPiOver4_bracket_pow40,
    grover_bitcoin_pow_resilience.2.2.2.1⟩
 
-/-- Master Theorem 5 (`v1.2.0`): Universal concrete 926-qubit `sha256_round_csa_td1` certification
+/-- Master Theorem 5 (`v1.2.1`): Universal concrete 926-qubit `sha256_round_csa_td1` certification
     for ALL `2^320` inputs × `2^62` measurement branches, complete 64-round `SHA-256` Bennett
-    zero-restoration (`2^512` blocks), and universal Bitcoin `SHA256d` Grover phase-oracle
-    disentanglement across arbitrary `ℤ[ω][1/2]` superpositions! -/
+    zero-restoration (`2^512` blocks), exact Bitcoin Core inclusive PoW `hash ≤ target` predicate
+    (`hash < target`, `hash = target`, `hash > target`) & concrete 256-bit Gidney comparator, and
+    universal Bitcoin `SHA256d` Grover phase-oracle disentanglement across arbitrary `ℤ[ω][1/2]`
+    superpositions! -/
 theorem master_universal_concrete_926q_and_grover_oracles :
     (∀ (a b c d e f g h kt wt : BitVec 32),
       let init := packSha256RoundInputsBV a b c d e f g h kt wt
@@ -129,19 +139,26 @@ theorem master_universal_concrete_926q_and_grover_oracles :
       (sha256RevForward64 iv (M, Sha256BlockWork.zero)).2.digest = sha256CompressBV iv M ∧
       sha256RevUncompute64 iv (sha256RevForward64 iv (M, Sha256BlockWork.zero)) =
         (M, Sha256BlockWork.zero)) ∧
-    (∀ (targetThreshold : Nat) (ψ : QSuperpos BtcFullHeaderReg),
+    (∀ (st : Sha256State) (target : BitVec 256),
+      let hashBV : BitVec 256 := BitVec.ofNat 256 (btcHashToPoWNat st)
+      ∃ sFinal : Nat,
+        runBitmask (gidneyComparatorLeOps true 256) (target.toNat ||| (hashBV.toNat <<< 257)) = some sFinal ∧
+        testBitN sFinal 513 = btcHashLeTarget st target.toNat ∧
+        (sFinal >>> 514) = 0) ∧
+    (∀ (target : Nat) (ψ : QSuperpos BtcFullHeaderReg),
       (∀ hdr w, w ≠ btcFullHeaderZeroWork → ψ.amp (hdr, w) = Cyc8.zero) →
       (∀ hdr1 hdr2,
-        (groverBitcoinSha256dOracle targetThreshold ψ).amp ((hdr1, hdr2), btcFullHeaderZeroWork) =
-          if btcHashLtTarget (btcSha256dHeaderBV hdr1 hdr2) targetThreshold
+        (groverBitcoinSha256dOracle target ψ).amp ((hdr1, hdr2), btcFullHeaderZeroWork) =
+          if btcHashLeTarget (btcSha256dHeaderBV hdr1 hdr2) target
           then (ψ.amp ((hdr1, hdr2), btcFullHeaderZeroWork)).neg
           else ψ.amp ((hdr1, hdr2), btcFullHeaderZeroWork)) ∧
       (∀ hdr w, w ≠ btcFullHeaderZeroWork →
-        (groverBitcoinSha256dOracle targetThreshold ψ).amp (hdr, w) = Cyc8.zero)) :=
+        (groverBitcoinSha256dOracle target ψ).amp (hdr, w) = Cyc8.zero)) :=
   ⟨sha256_round_csa_td1_concrete_universal,
    fun iv M => ⟨(sha256RevForward64_universal iv M).2.2.2, sha256RevUncompute64_restores_all_zeros iv M⟩,
-   fun targetThreshold ψ hClean =>
-     let h := grover_bitcoin_sha256d_oracle_universal targetThreshold ψ hClean
+   gidney_comparator_le_256_bitcoin_pow_universal true,
+   fun target ψ hClean =>
+     let h := grover_bitcoin_sha256d_oracle_universal target ψ hClean
      ⟨h.2.1, h.2.2⟩⟩
 
 end BtcQuantum

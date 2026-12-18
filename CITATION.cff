@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use these formally verified Bitcoin quantum circuits or proofs, please cite this work."
 title: "Pure-Kernel Lean 4 Certification of Bitcoin Quantum Circuits: Constructive In-Place SHA-256 Linear Circuits, Canonical-NAF secp256k1 Reduction, and Conditional Weight-6 qLDPC Bounds"
-version: "1.2.0"
-date-released: "2026-12-17"
+version: "1.2.1"
+date-released: "2026-12-18"
 license: "MIT"
 authors:
   - family-names: "Bešević"

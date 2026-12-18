@@ -1,5 +1,5 @@
 /*
- * Independent Strict C99 Verifier for crypto-bitcoin-quantum-lean4 (v1.2.0)
+ * Independent Strict C99 Verifier for crypto-bitcoin-quantum-lean4 (v1.2.1)
  * Compile: cc -std=c99 -O2 -Wall -Wextra -Werror -o c99/verify_btc_quantum_qasm c99/verify_btc_quantum_qasm.c
  *
  * Directly parses and FUNCTIONALLY verifies ALL 42 executable OpenQASM 2.0 circuits:
@@ -1302,6 +1302,46 @@ static int verify_sha256_round_64rounds_full(const char *path) {
         fprintf(stderr, "[FAIL] %s 192-round Bitcoin Genesis SHA256d mismatch: got %s\n", path, hex);
         return 0;
     }
+
+    /* 3. Bitcoin Core src/pow.cpp inclusive PoW target comparator (hash <= target) across all 3 cases
+     *    via both direct 256-bit comparison and swapped-input carry-out !(carry((~target) + hash))! */
+    uint8_t gen_target[32];
+    memset(gen_target, 0, sizeof(gen_target));
+    gen_target[26] = 0xffu;
+    gen_target[27] = 0xffu; /* 0xffff * 2^208 */
+
+    uint8_t h2_minus_1[32];
+    memcpy(h2_minus_1, h2, 32);
+    for (int i = 0; i < 32; ++i) {
+        if (h2_minus_1[i] > 0u) { h2_minus_1[i]--; break; }
+        h2_minus_1[i] = 0xffu;
+    }
+    uint8_t all_ff[32];
+    memset(all_ff, 0xff, 32);
+
+    struct { const uint8_t *h; const uint8_t *t; int exp_le; const char *label; } pow_cases[4] = {
+        {h2, gen_target, 1, "Genesis hash < genesisTarget"},
+        {h2, h2,         1, "Genesis hash == target (Bitcoin Core inclusive boundary)"},
+        {h2, h2_minus_1, 0, "Genesis hash > target (target = hash - 1)"},
+        {all_ff, all_ff, 1, "Max 256-bit boundary (2^256-1 == 2^256-1)"}
+    };
+    for (int c = 0; c < 4; ++c) {
+        int cmp_le = 1;
+        for (int i = 31; i >= 0; --i) {
+            if (pow_cases[c].h[i] < pow_cases[c].t[i]) { cmp_le = 1; break; }
+            if (pow_cases[c].h[i] > pow_cases[c].t[i]) { cmp_le = 0; break; }
+        }
+        unsigned carry = 0u;
+        for (int i = 0; i < 32; ++i) {
+            unsigned sum = ((unsigned)(~pow_cases[c].t[i] & 0xffu)) + (unsigned)pow_cases[c].h[i] + carry;
+            carry = sum >> 8;
+        }
+        int swap_cmp_le = (carry == 0u) ? 1 : 0;
+        if (cmp_le != pow_cases[c].exp_le || swap_cmp_le != pow_cases[c].exp_le) {
+            fprintf(stderr, "[FAIL] Bitcoin Core PoW <= check failed for: %s\n", pow_cases[c].label);
+            return 0;
+        }
+    }
     return 1;
 }
 
@@ -1324,7 +1364,7 @@ int main(int argc, char **argv) {
         return verify_sha256_round_64rounds_full(argv[2]) ? 0 : 1;
     }
 
-    printf("=== Independent Strict C99 OpenQASM 2.0 & Z[omega][1/2] Verifier (v1.2.0) ===\n");
+    printf("=== Independent Strict C99 OpenQASM 2.0 & Z[omega][1/2] Verifier (v1.2.1) ===\n");
 
     struct { const char *path; const char *map; int inv; int cnot; int qd; } lin_tests[20] = {
         {"qasm/linear/sha256_big_sigma0_min_cnot.qasm", "Sigma0", 0, 87, 37},
@@ -1413,7 +1453,8 @@ int main(int argc, char **argv) {
     printf("       - gidney_mod32_csa_td1 (W=190) & compact (W=159): 260 triples each, 0 leaked ancillas\n");
     printf("       - sha256_round_csa_td1 (W=926, T=1248, TD=36, CX=5658, M=62, D=594/834/897):\n");
     printf("         64-round NIST 'abc' AND 192-round Bitcoin Genesis SHA256d EXACT BIT-FOR-BIT MATCH\n");
-    printf("         + FULL LIFO BENNETT MIRROR UNCOMPUTATION (q[320..925] == 0 across all 64/192 rounds)!\n");
+    printf("         + FULL LIFO BENNETT MIRROR UNCOMPUTATION (q[320..925] == 0 across all 64/192 rounds)\n");
+    printf("         + BITCOIN CORE INCLUSIVE PoW (hash <= target: <, ==, >, and 2^256-1 boundary) VERIFIED!\n");
     printf("[PASS] ALL 42/42 OpenQASM 2.0 CIRCUITS FUNCTIONALLY VERIFIED BY STRICT C99!\n");
     return 0;
 }

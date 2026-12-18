@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent Strictly Zero-Float Python 3 Verifier for crypto-bitcoin-quantum-lean4 (v1.2.0).
+Independent Strictly Zero-Float Python 3 Verifier for crypto-bitcoin-quantum-lean4 (v1.2.1).
 
 Uses ONLY int and fractions.Fraction (AST-verified zero float literals, zero '/'
 true-division operators, and zero float() calls in this script!).
@@ -682,8 +682,25 @@ def verify_large_qasm_functional_py(root: pathlib.Path) -> None:
         + "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"
         + "29ab5f49ffff001d1dac2b7c"
     )
-    if sha256_via_qasm(sha256_via_qasm(gen_hdr))[::-1].hex() != "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f":
+    gen_hash_bytes = sha256_via_qasm(sha256_via_qasm(gen_hdr))[::-1]
+    if gen_hash_bytes.hex() != "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f":
         raise AssertionError("Python 192-round QASM Bitcoin Genesis SHA256d mismatch")
+
+    # 3. Bitcoin Core src/pow.cpp inclusive PoW validity (hash <= target) & swapped-input carry-out !(carry((~target) + hash))
+    two256 = 1 << 256
+    def pow_le_swap(h_val: int, t_val: int) -> bool:
+        return (((two256 - 1 - t_val) + h_val) >> 256) == 0
+
+    h_gen = int.from_bytes(gen_hash_bytes, "big")
+    t_gen = 0xFFFF << 208
+    if not (h_gen <= t_gen and pow_le_swap(h_gen, t_gen)):
+        raise AssertionError("Bitcoin Core PoW <= failed on Genesis hash < target")
+    if not (h_gen <= h_gen and pow_le_swap(h_gen, h_gen) and not (h_gen < h_gen)):
+        raise AssertionError("Bitcoin Core PoW <= failed on exact boundary hash == target")
+    if (h_gen <= h_gen - 1) or pow_le_swap(h_gen, h_gen - 1):
+        raise AssertionError("Bitcoin Core PoW <= failed on hash > target")
+    if not pow_le_swap(two256 - 1, two256 - 1):
+        raise AssertionError("Bitcoin Core PoW <= failed on max 256-bit boundary")
 
 
 def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, qldpc: dict) -> None:
@@ -726,12 +743,13 @@ def verify_paper_tables(root: pathlib.Path, lin: dict, gad: dict, secp: dict, ql
         (r"949,488,118,409,084,645,196,998", "Machin-certified exact Grover HASH160 queries floor((pi/4)*2^80)"),
         (r"127\.79", "Grover PoW 127.79 years/block"),
         (r"85\.4\\%", "10-minute mempool 85.4% factory share"),
-        # v1.2.0 universal formalization milestones
-        (r"221", "v1.2.0 221 audited theorems"),
+        # v1.2.1 universal formalization & Bitcoin Core inclusive PoW milestones
+        (r"232", "v1.2.1 232 audited theorems"),
         (r"394,880", "2-compression SHA256d 2x Bennett mirror T-count"),
         (r"9,340", "2-compression SHA256d 2x Bennett mirror T-depth"),
         (r"2\^\{320\}", "Universal 2^320 input certification"),
         (r"2\^\{512\}", "Universal 2^512 block Grover oracle certification"),
+        (r"\\le\s*T", "Bitcoin Core inclusive PoW hash <= target convention"),
     ]
 
     for pat, label in required_rows:

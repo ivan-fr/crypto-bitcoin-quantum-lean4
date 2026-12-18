@@ -29,9 +29,12 @@ Pure-kernel Lean 4.37.0 (zero Mathlib) universal certification of:
    Formalizes the full 64-round reversible `SHA-256` compression pipeline (message
    schedule expansion via certified 0-ancilla `σ₀`/`σ₁` + 64 chained copies of the
    universally proved 926-qubit `sha256RoundCsaTd1Ops` + Davies–Meyer feedforward),
-   exact LIFO Bennett mirror uncomputation, and exact `ℤ[ω][1/2]` superposition
-   Grover phase oracles for both 1-block `SHA-256` (`∀ M : Fin 16 → BitVec 32`,
-   all `2^512` blocks) and Bitcoin `SHA256d` PoW threshold oracles (both 2-compression
+   exact LIFO Bennett mirror uncomputation, a concrete reversible Gidney `n`-bit / 256-bit
+   unsigned inclusive `hash ≤ target` comparator matching Bitcoin Core `src/pow.cpp`
+   (`CheckProofOfWorkImpl`, accepting `hash < target` and `hash = target` and rejecting
+   `hash > target` with zero extra T-gates or ancillas over `<`), and exact `ℤ[ω][1/2]`
+   superposition Grover phase oracles for both 1-block `SHA-256` (`∀ M : Fin 16 → BitVec 32`,
+   all `2^512` blocks) and Bitcoin `SHA256d` PoW target oracles (both 2-compression
    fixed-midstate and full 3-compression 80-byte header), proving exact phase kickback
    and 100% disentanglement & zero-restoration of EVERY intermediate register.
 -/
@@ -1890,9 +1893,365 @@ def btcHashToPoWNat (st : Sha256State) : Nat :=
   (bswap32 st.g).toNat * 2 ^ 192 +
   (bswap32 st.h).toNat * 2 ^ 224
 
-/-- Bitcoin PoW validity predicate `SHA256d(header) < targetThreshold`. -/
+/-- Exact Bitcoin Core Proof-of-Work target validity predicate `hash ≤ target`
+    (matching `CheckProofOfWorkImpl` in `bitcoin/src/pow.cpp`:
+    `if (UintToArith256(hash) > bnTarget) return false;`, which accepts
+    `hash < target` and exact boundary equality `hash = target`, and rejects `hash > target`). -/
+def powValid (hash target : Nat) : Bool :=
+  decide (hash ≤ target)
+
+/-- Bitcoin Core inclusive PoW validity predicate `SHA256d(header) ≤ target` (matching `src/pow.cpp`). -/
+def btcHashLeTarget (st : Sha256State) (target : Nat) : Bool :=
+  powValid (btcHashToPoWNat st) target
+
+/-- Strict exclusive threshold predicate `SHA256d(header) < targetThreshold`
+    (retained from `v1.2.0` to explicitly distinguish exclusive `<` from Bitcoin Core's inclusive `≤`). -/
 def btcHashLtTarget (st : Sha256State) (targetThreshold : Nat) : Bool :=
   decide (btcHashToPoWNat st < targetThreshold)
+
+/-- Bitcoin Core PoW Case 1 (`hash < target`): strictly below target is valid. -/
+theorem pow_valid_lt (hash target : Nat) (h : hash < target) :
+    powValid hash target = true := by
+  unfold powValid
+  simp [Nat.le_of_lt h]
+
+/-- Bitcoin Core PoW Case 2 (`hash = target`): exact boundary equality is VALID (matching `src/pow.cpp`). -/
+theorem pow_valid_eq (hash target : Nat) (h : hash = target) :
+    powValid hash target = true := by
+  subst h
+  unfold powValid
+  simp
+
+/-- Bitcoin Core PoW Case 3 (`hash > target`): strictly above target is invalid. -/
+theorem pow_valid_gt (hash target : Nat) (h : target < hash) :
+    powValid hash target = false := by
+  unfold powValid
+  have hnot : ¬(hash ≤ target) := by omega
+  simp [hnot]
+
+/-- Exact zero-overhead comparator-swap identity: `hash ≤ target ↔ ¬(target < hash)`.
+    Swapping the two unsigned comparator inputs `(target, hash)` and negating the single
+    borrow-out bit realizes Bitcoin Core's inclusive `≤` check with ZERO extra T-gates or ancillas! -/
+theorem pow_valid_iff_not_gt (hash target : Nat) :
+    powValid hash target = !(decide (target < hash)) := by
+  unfold powValid
+  by_cases h : hash ≤ target
+  · have hgt : ¬(target < hash) := by omega
+    simp [h, hgt]
+  · have hgt : target < hash := by omega
+    simp [h, hgt]
+
+/-- Every 256-bit Bitcoin `SHA256d` PoW integer satisfies `btcHashToPoWNat st < 2^256`. -/
+theorem btcHashToPoWNat_lt_pow256 (st : Sha256State) :
+    btcHashToPoWNat st < 2 ^ 256 := by
+  unfold btcHashToPoWNat
+  have ha := (bswap32 st.a).isLt
+  have hb := (bswap32 st.b).isLt
+  have hc := (bswap32 st.c).isLt
+  have hd := (bswap32 st.d).isLt
+  have he := (bswap32 st.e).isLt
+  have hf := (bswap32 st.f).isLt
+  have hg := (bswap32 st.g).isLt
+  have hh := (bswap32 st.h).isLt
+  omega
+
+/-- Complete three-case Bitcoin Core PoW validity theorem on `Sha256State` digests
+    (`hash < target` → `true`, `hash = target` → `true`, `hash > target` → `false`). -/
+theorem btcHashLeTarget_three_cases (st : Sha256State) (target : Nat) :
+    (btcHashToPoWNat st < target → btcHashLeTarget st target = true) ∧
+    (btcHashToPoWNat st = target → btcHashLeTarget st target = true) ∧
+    (target < btcHashToPoWNat st → btcHashLeTarget st target = false) :=
+  ⟨pow_valid_lt _ _, pow_valid_eq _ _, pow_valid_gt _ _⟩
+
+/-! ### Part 4b: Concrete Reversible Gidney `n`-Bit & 256-Bit Bitcoin Core PoW Inclusive `≤` Comparator -/
+
+/-- Apply Clifford `X` to wires `base, base + 1, ..., base + k - 1` (0 T-gates, 0 ancillas). -/
+def flipRangeOps (base : Nat) : Nat → List GidneyOp
+  | 0 => []
+  | k + 1 => flipRangeOps base k ++ [.x (base + k)]
+
+/-- Concrete `n`-bit unsigned strict-`<` Gidney comparator:
+    on `(a, b)` packed at `a ||| (b <<< (n + 1))`, computes `(~~~a) + b` via `(n + 1)`-bit
+    `gidneyRippleAdderOps useTd1 (n + 1)`; wire `2 * n + 1` holds `decide (a < b)`. -/
+def gidneyComparatorLtOps (useTd1 : Bool) (n : Nat) : List GidneyOp :=
+  flipRangeOps 0 n ++ gidneyRippleAdderOps useTd1 (n + 1)
+
+/-- Concrete `n`-bit unsigned inclusive-`≤` Bitcoin Core PoW Gidney comparator `hash ≤ target`:
+    swaps inputs to `(target, hash)` inside `gidneyComparatorLtOps` and appends a single
+    Clifford `X` gate on carry-out wire `2 * n + 1` — ZERO extra T-gates, T-depth, or ancillas! -/
+def gidneyComparatorLeOps (useTd1 : Bool) (n : Nat) : List GidneyOp :=
+  gidneyComparatorLtOps useTd1 n ++ [.x (2 * n + 1)]
+
+/-- Count of `4-T` Gidney logical-AND compute gates in a `List GidneyOp`. -/
+def countGidneyAndOps : List GidneyOp → Nat
+  | [] => 0
+  | .andTd1 _ _ _ _ :: rest => 1 + countGidneyAndOps rest
+  | .andCompact _ _ _ :: rest => 1 + countGidneyAndOps rest
+  | _ :: rest => countGidneyAndOps rest
+
+private theorem countGidneyAndOps_append (p1 p2 : List GidneyOp) :
+    countGidneyAndOps (p1 ++ p2) = countGidneyAndOps p1 + countGidneyAndOps p2 := by
+  induction p1 with
+  | nil => simp [countGidneyAndOps]
+  | cons op rest ih =>
+    cases op <;> simp [countGidneyAndOps, ih, Nat.add_assoc]
+
+private theorem countUncomp_append (p1 p2 : List GidneyOp) :
+    countUncomp (p1 ++ p2) = countUncomp p1 + countUncomp p2 := by
+  induction p1 with
+  | nil => simp [countUncomp]
+  | cons op rest ih =>
+    cases op <;> simp [countUncomp, ih] <;> omega
+
+/-- **Zero-T-Overhead Inclusive Comparator Theorem**:
+    `gidneyComparatorLeOps useTd1 n` has the EXACT SAME `4-T` Gidney AND count and measurement-uncompute
+    count as `gidneyComparatorLtOps useTd1 n` (differing only by swapping `(target, hash)` and 1 Clifford `X`). -/
+theorem gidney_comparator_le_zero_t_overhead (useTd1 : Bool) (n : Nat) :
+    countGidneyAndOps (gidneyComparatorLeOps useTd1 n) =
+      countGidneyAndOps (gidneyComparatorLtOps useTd1 n) ∧
+    countUncomp (gidneyComparatorLeOps useTd1 n) =
+      countUncomp (gidneyComparatorLtOps useTd1 n) := by
+  unfold gidneyComparatorLeOps
+  rw [countGidneyAndOps_append, countUncomp_append]
+  simp [countGidneyAndOps, countUncomp]
+
+private theorem runBitmask_flipRangeOps (base k s : Nat) :
+    ∃ sOut, runBitmask (flipRangeOps base k) s = some sOut ∧
+      ∀ i, testBitN sOut i = if base ≤ i ∧ i < base + k then !(testBitN s i) else testBitN s i := by
+  induction k with
+  | zero =>
+    refine ⟨s, rfl, ?_⟩
+    intro i
+    simp
+  | succ k ih =>
+    rcases ih with ⟨sMid, hMid, hBits⟩
+    refine ⟨flipBitN sMid (base + k), ?_, ?_⟩
+    · simp only [flipRangeOps, runBitmask_append, hMid, runBitmask, stepBitmask]
+    · intro i
+      by_cases hi : i = base + k
+      · subst hi
+        have hIn : base ≤ base + k ∧ base + k < base + (k + 1) := by omega
+        rw [testBitN_flipBitN_self, hBits (base + k)]
+        simp [hIn]
+      · rw [testBitN_flipBitN_ne sMid (base + k) i (Ne.symm hi), hBits i]
+        have hEquiv : (base ≤ i ∧ i < base + k) ↔ (base ≤ i ∧ i < base + (k + 1)) := by omega
+        by_cases h1 : base ≤ i ∧ i < base + k
+        · have h2 : base ≤ i ∧ i < base + (k + 1) := hEquiv.mp h1
+          simp [h1, h2]
+        · have h2 : ¬(base ≤ i ∧ i < base + (k + 1)) := fun h => h1 (hEquiv.mpr h)
+          simp [h1, h2]
+
+private theorem nat_testBit_top_lt_two_pow_succ (x n : Nat) (hx : x < 2 ^ (n + 1)) :
+    x.testBit n = decide (2 ^ n ≤ x) := by
+  rw [Nat.testBit, Nat.shiftRight_eq_div_pow]
+  have hpow : 2 ^ (n + 1) = 2 ^ n * 2 := by rw [Nat.pow_succ]
+  have hdiv : x / 2 ^ n < 2 := by
+    rw [Nat.div_lt_iff_lt_mul (Nat.pow_pos (by decide))]
+    omega
+  by_cases hge : 2 ^ n ≤ x
+  · have hq : x / 2 ^ n = 1 := by
+      have h1 : 1 ≤ x / 2 ^ n := (Nat.le_div_iff_mul_le (Nat.pow_pos (by decide))).mpr (by omega)
+      omega
+    simp [hge, hq]
+  · have hq : x / 2 ^ n = 0 := Nat.div_eq_of_lt (by omega)
+    simp [hge, hq]
+
+private theorem countUncomp_flipRangeOps (base k : Nat) :
+    countUncomp (flipRangeOps base k) = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    unfold flipRangeOps
+    rw [countUncomp_append, ih]
+    rfl
+
+private theorem countUncomp_gidneyRippleFwd (useTd1 : Bool) (n k : Nat) :
+    countUncomp (gidneyRippleFwd useTd1 n k) = 0 := by
+  induction k with
+  | zero => rfl
+  | succ k' ih =>
+    cases k' with
+    | zero =>
+      cases useTd1 <;> rfl
+    | succ m =>
+      simp only [gidneyRippleFwd, countUncomp_append, ih]
+      cases useTd1 <;> rfl
+
+private theorem countUncomp_gidneyRippleBwd (n k : Nat) :
+    countUncomp (gidneyRippleBwd n k) = k := by
+  induction k with
+  | zero => rfl
+  | succ k' ih =>
+    cases k' with
+    | zero => rfl
+    | succ m =>
+      simp only [gidneyRippleBwd, countUncomp_append, ih]
+      simp [countUncomp]
+      omega
+
+/-- Exact measurement-uncompute count of `gidneyComparatorLeOps useTd1 n` is `n` (so `256` for Bitcoin PoW). -/
+private theorem countUncomp_gidneyComparatorLeOps (useTd1 : Bool) (n : Nat) (hn : 1 ≤ n) :
+    countUncomp (gidneyComparatorLeOps useTd1 n) = n := by
+  have h0 : (n + 1 == 0) = false := beq_false_of_ne (by omega)
+  have h1 : (n + 1 == 1) = false := beq_false_of_ne (by omega)
+  unfold gidneyComparatorLeOps gidneyComparatorLtOps gidneyRippleAdderOps
+  simp only [h0, h1, Bool.false_eq_true, ↓reduceIte, countUncomp_append, countUncomp_flipRangeOps,
+             countUncomp_gidneyRippleFwd, countUncomp_gidneyRippleBwd, Nat.add_sub_cancel]
+  simp [countUncomp]
+
+/-- **Universal Concrete Reversible `n`-Bit Unsigned Inclusive `≤` Comparator Theorem**
+    (`∀ n ≥ 1, ∀ target hash : BitVec n`):
+    Running `gidneyComparatorLeOps useTd1 n` on `(target, hash)` packed at `target.toNat ||| (hash.toNat <<< (n + 1))`:
+    1. Satisfies EVERY Gidney compute & uncompute precondition;
+    2. Computes the exact Bitcoin Core inclusive validity bit `powValid hash.toNat target.toNat`
+       (`hash ≤ target`, accepting `<` and `=`, rejecting `>`) on carry-out wire `2 * n + 1`;
+    3. Restores ALL carry & auxiliary ancilla qubits `q ≥ 2 * n + 2` to exact `0`! -/
+theorem gidney_comparator_le_universal (useTd1 : Bool) (n : Nat) (hn : 1 ≤ n)
+    (target hash : BitVec n) :
+    let init := target.toNat ||| (hash.toNat <<< (n + 1))
+    ∃ sFinal : Nat,
+      runBitmask (gidneyComparatorLeOps useTd1 n) init = some sFinal ∧
+      testBitN sFinal (2 * n + 1) = powValid hash.toNat target.toNat ∧
+      (sFinal >>> (2 * n + 2)) = 0 := by
+  intro init
+  rcases runBitmask_flipRangeOps 0 n init with ⟨s1, hFlip, hBits1⟩
+  let a' : BitVec (n + 1) := BitVec.ofNat (n + 1) (~~~target).toNat
+  let b' : BitVec (n + 1) := BitVec.ofNat (n + 1) hash.toNat
+  have hPowLe : 2 ^ n ≤ 2 ^ (n + 1) := Nat.pow_le_pow_right (by decide) (by omega)
+  have ha'Nat : a'.toNat = (~~~target).toNat := by
+    dsimp only [a']
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (~~~target).isLt hPowLe)]
+  have hb'Nat : b'.toNat = hash.toNat := by
+    dsimp only [b']
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le hash.isLt hPowLe)]
+  have hs1Eq : s1 = a'.toNat ||| (b'.toNat <<< (n + 1)) := by
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [← testBitN_eq, hBits1 i, ha'Nat, hb'Nat, Nat.testBit_or, Nat.testBit_shiftLeft]
+    by_cases hi : i < n
+    · have hIn : 0 ≤ i ∧ i < 0 + n := by omega
+      have hNotShift : ¬(n + 1 ≤ i) := by omega
+      simp only [hIn, and_self, ↓reduceIte, init, testBitN_eq, Nat.testBit_or, Nat.testBit_shiftLeft,
+                 hNotShift, decide_false, Bool.false_and, Bool.or_false]
+      change (!(target.getLsbD i)) = (~~~target).getLsbD i
+      rw [BitVec.getLsbD_not]
+      simp [hi]
+    · have ht0 : target.toNat.testBit i = false :=
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le target.isLt (Nat.pow_le_pow_right (by decide) (by omega)))
+      have hnt0 : (~~~target).toNat.testBit i = false :=
+        Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (~~~target).isLt (Nat.pow_le_pow_right (by decide) (by omega)))
+      have hOut : ¬(0 ≤ i ∧ i < 0 + n) := by omega
+      simp only [hOut, ↓reduceIte, init, testBitN_eq, Nat.testBit_or, Nat.testBit_shiftLeft, ht0, hnt0, Bool.false_or]
+  have hAdd := gidney_ripple_adder_universal useTd1 (n + 1) (by omega) a' b'
+  let s2 := a'.toNat ||| ((a' + b').toNat <<< (n + 1))
+  let sFinal := flipBitN s2 (2 * n + 1)
+  have hNotNat : (~~~target).toNat = 2 ^ n - 1 - target.toNat := BitVec.toNat_not
+  have hSumLt : a'.toNat + b'.toNat < 2 ^ (n + 1) := by
+    rw [ha'Nat, hb'Nat, hNotNat]
+    have ht := target.isLt
+    have hh := hash.isLt
+    have hpow : 2 ^ (n + 1) = 2 ^ n * 2 := by rw [Nat.pow_succ]
+    omega
+  have hSumEq : (a' + b').toNat = (2 ^ n - 1 - target.toNat) + hash.toNat := by
+    rw [BitVec.toNat_add, Nat.mod_eq_of_lt hSumLt, ha'Nat, hb'Nat, hNotNat]
+  refine ⟨sFinal, ?_, ?_, ?_⟩
+  · unfold gidneyComparatorLeOps gidneyComparatorLtOps
+    rw [runBitmask_append, runBitmask_append, hFlip, hs1Eq]
+    dsimp only []
+    rw [hAdd]
+    rfl
+  · dsimp only [sFinal, s2]
+    rw [testBitN_flipBitN_self, testBitN_eq, Nat.testBit_or, Nat.testBit_shiftLeft]
+    have ha0 : a'.toNat.testBit (2 * n + 1) = false :=
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le a'.isLt (Nat.pow_le_pow_right (by decide) (by omega)))
+    have hge : n + 1 ≤ 2 * n + 1 := by omega
+    have hsub : 2 * n + 1 - (n + 1) = n := by omega
+    simp only [ha0, hge, hsub, Bool.false_or, decide_true, Bool.true_and]
+    rw [nat_testBit_top_lt_two_pow_succ (a' + b').toNat n (a' + b').isLt, hSumEq, pow_valid_iff_not_gt]
+    congr 1
+    have ht := target.isLt
+    have hEquiv : 2 ^ n ≤ 2 ^ n - 1 - target.toNat + hash.toNat ↔ target.toNat < hash.toNat := by omega
+    by_cases h : target.toNat < hash.toNat
+    · simp [h, hEquiv.mpr h]
+    · have hnot : ¬(2 ^ n ≤ 2 ^ n - 1 - target.toNat + hash.toNat) := fun hp => h (hEquiv.mp hp)
+      simp [h, hnot]
+  · apply Nat.eq_of_testBit_eq
+    intro k
+    rw [Nat.testBit_shiftRight, Nat.zero_testBit, ← testBitN_eq]
+    dsimp only [sFinal, s2]
+    rw [testBitN_flipBitN_ne _ (2 * n + 1) (2 * n + 2 + k) (by omega),
+        testBitN_eq, Nat.testBit_or, Nat.testBit_shiftLeft]
+    have ha0 : a'.toNat.testBit (2 * n + 2 + k) = false :=
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le a'.isLt (Nat.pow_le_pow_right (by decide) (by omega)))
+    have hs0 : (a' + b').toNat.testBit (2 * n + 2 + k - (n + 1)) = false :=
+      Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le (a' + b').isLt (Nat.pow_le_pow_right (by decide) (by omega)))
+    rw [ha0, hs0]
+    simp
+
+/-- **Universal Concrete 256-Bit Bitcoin Core PoW Comparator Theorem (`∀ st : Sha256State, ∀ target : BitVec 256`)**:
+    Instantiates `gidneyComparatorLeOps useTd1 256` directly on `BitVec.ofNat 256 (btcHashToPoWNat st)` and `target`,
+    certifying across ALL `2^512` `(digest, target)` pairs that wire `513` holds exact Bitcoin Core
+    `btcHashLeTarget st target.toNat` (`hash ≤ target`) with ALL carry/aux ancillas `q ≥ 514` restored to `0`! -/
+theorem gidney_comparator_le_256_bitcoin_pow_universal (useTd1 : Bool)
+    (st : Sha256State) (target : BitVec 256) :
+    let hashBV : BitVec 256 := BitVec.ofNat 256 (btcHashToPoWNat st)
+    let init := target.toNat ||| (hashBV.toNat <<< 257)
+    ∃ sFinal : Nat,
+      runBitmask (gidneyComparatorLeOps useTd1 256) init = some sFinal ∧
+      testBitN sFinal 513 = btcHashLeTarget st target.toNat ∧
+      (sFinal >>> 514) = 0 := by
+  intro hashBV init
+  rcases gidney_comparator_le_universal useTd1 256 (by decide) target hashBV with
+    ⟨sFinal, hRun, hFlag, hClean⟩
+  have hHashNat : hashBV.toNat = btcHashToPoWNat st := by
+    simp [hashBV, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (btcHashToPoWNat_lt_pow256 st)]
+  refine ⟨sFinal, hRun, ?_, hClean⟩
+  rw [hFlag, hHashNat]
+  rfl
+
+private theorem lift_universal_cmp_quantum (ops : List GidneyOp)
+    (hCnt : countUncomp ops = 256)
+    (st : Sha256State) (target : BitVec 256) (bs : List Bool) (hbs : bs.length = 256)
+    (hUniv : let hashBV : BitVec 256 := BitVec.ofNat 256 (btcHashToPoWNat st)
+             let init := target.toNat ||| (hashBV.toNat <<< 257)
+             ∃ sFinal : Nat,
+               runBitmask ops init = some sFinal ∧
+               testBitN sFinal 513 = btcHashLeTarget st target.toNat ∧
+               (sFinal >>> 514) = 0) :
+    let hashBV : BitVec 256 := BitVec.ofNat 256 (btcHashToPoWNat st)
+    let init := target.toNat ||| (hashBV.toNat <<< 257)
+    ∃ sFinal : Nat,
+      testBitN sFinal 513 = btcHashLeTarget st target.toNat ∧
+      (sFinal >>> 514) = 0 ∧
+      (execGidneyQ ops bs (ExactQState.basis init)).1 ∧
+      ExactQState.equiv
+        (execGidneyQ ops bs (ExactQState.basis init)).2
+        (ExactQState.scaleInvSqrt2Pow 256 (ExactQState.basis sFinal)) := by
+  intro hashBV init
+  rcases hUniv with ⟨sFinal, hRun, hFlag, hClean⟩
+  have hQ := gidney_compositional_soundness ops bs init sFinal (by rw [hbs, hCnt]) hRun
+  rw [hCnt] at hQ
+  exact ⟨sFinal, hFlag, hClean, hQ.1, hQ.2⟩
+
+/-- **Universal `ℤ[ω][1/2]` Quantum Lift of the Concrete 256-Bit Bitcoin Core Inclusive `≤` Comparator**:
+    For ALL `2^512` `(st, target)` pairs and ALL `2^256` measurement branch sequences (`2^768` combinations!),
+    exact `ℤ[ω][1/2]` execution of `gidneyComparatorLeOps useTd1 256` succeeds with Born probability
+    `2^-256` per branch (total `1`), exact `+1` relative phase, wire `513 = btcHashLeTarget st target.toNat`,
+    and ZERO leaked ancillas! -/
+theorem gidney_comparator_le_256_quantum_universal (useTd1 : Bool)
+    (st : Sha256State) (target : BitVec 256) (bs : List Bool) (hbs : bs.length = 256) :
+    let hashBV : BitVec 256 := BitVec.ofNat 256 (btcHashToPoWNat st)
+    let init := target.toNat ||| (hashBV.toNat <<< 257)
+    ∃ sFinal : Nat,
+      testBitN sFinal 513 = btcHashLeTarget st target.toNat ∧
+      (sFinal >>> 514) = 0 ∧
+      (execGidneyQ (gidneyComparatorLeOps useTd1 256) bs (ExactQState.basis init)).1 ∧
+      ExactQState.equiv
+        (execGidneyQ (gidneyComparatorLeOps useTd1 256) bs (ExactQState.basis init)).2
+        (ExactQState.scaleInvSqrt2Pow 256 (ExactQState.basis sFinal)) :=
+  lift_universal_cmp_quantum (gidneyComparatorLeOps useTd1 256)
+    (countUncomp_gidneyComparatorLeOps useTd1 256 (by decide))
+    st target bs hbs (gidney_comparator_le_256_bitcoin_pow_universal useTd1 st target)
 
 /-! ### Part 5: General Reversible Operations, Bennett Mirror Uncomputation, & `ℤ[ω][1/2]` Superpositions -/
 
@@ -2623,31 +2982,34 @@ def btcSha256dMidstateProg (midstate : Sha256State) : List (RevOp BtcMidstateReg
     (fun s => s.2.2) (fun s w => (s.1, s.2.1, w))
     (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl)
 
-/-- Complete 2-compression fixed-midstate Bitcoin `SHA256d` Grover PoW Phase Oracle. -/
-def groverBitcoinMidstateOracle (midstate : Sha256State) (targetThreshold : Nat)
+/-- Complete 2-compression fixed-midstate Bitcoin `SHA256d` Grover PoW Phase Oracle
+    using the exact Bitcoin Core inclusive validity predicate `SHA256d(midstate, hdr2) ≤ target` (`src/pow.cpp`). -/
+def groverBitcoinMidstateOracle (midstate : Sha256State) (target : Nat)
     (ψ : QSuperpos BtcMidstateReg) : QSuperpos BtcMidstateReg :=
   QSuperpos.bennettPhaseOracle (btcSha256dMidstateProg midstate)
-    (fun reg => btcHashLtTarget reg.2.2.digest targetThreshold) ψ
+    (fun reg => btcHashLeTarget reg.2.2.digest target) ψ
 
 /-- **MILESTONE 2D — Universal 2-Compression Fixed-Midstate Bitcoin `SHA256d` Grover PoW Oracle Theorem**:
-    For EVERY midstate, EVERY PoW target threshold, and EVERY `ℤ[ω][1/2]` superposition `ψ`
+    For EVERY midstate, EVERY Bitcoin PoW target, and EVERY `ℤ[ω][1/2]` superposition `ψ`
     supported on clean work banks (`block2Work = 0, outerWork = 0`):
-    1. Applies exact PoW phase kickback `(-1)^{[SHA256d(midstate, hdr2) < targetThreshold]}` on ALL `2^128` `hdr2` inputs;
+    1. Applies exact Bitcoin Core inclusive PoW phase kickback
+       `(-1)^{[SHA256d(midstate, hdr2) ≤ target]}` on ALL `2^128` `hdr2` inputs
+       (accepting `hash < target` and exact boundary `hash = target`, rejecting `hash > target`);
     2. Guarantees **100% disentanglement and zero-restoration** of EVERY Block-2 and Outer-Block
        message-schedule, round, digest, and ancilla register across the entire superposition! -/
 theorem grover_bitcoin_sha256d_midstate_oracle_universal
-    (midstate : Sha256State) (targetThreshold : Nat) (ψ : QSuperpos BtcMidstateReg)
+    (midstate : Sha256State) (target : Nat) (ψ : QSuperpos BtcMidstateReg)
     (hCleanInit : ∀ hdr2 w, w ≠ btcMidstateZeroWork → ψ.amp (hdr2, w) = Cyc8.zero) :
-    (groverBitcoinMidstateOracle midstate targetThreshold ψ).denomPow = ψ.denomPow ∧
+    (groverBitcoinMidstateOracle midstate target ψ).denomPow = ψ.denomPow ∧
     (∀ hdr2 : Fin 4 → BitVec 32,
-      (groverBitcoinMidstateOracle midstate targetThreshold ψ).amp (hdr2, btcMidstateZeroWork) =
-        if btcHashLtTarget (btcSha256dMidstateBV midstate hdr2) targetThreshold
+      (groverBitcoinMidstateOracle midstate target ψ).amp (hdr2, btcMidstateZeroWork) =
+        if btcHashLeTarget (btcSha256dMidstateBV midstate hdr2) target
         then (ψ.amp (hdr2, btcMidstateZeroWork)).neg
         else ψ.amp (hdr2, btcMidstateZeroWork)) ∧
     (∀ hdr2 w, w ≠ btcMidstateZeroWork →
-      (groverBitcoinMidstateOracle midstate targetThreshold ψ).amp (hdr2, w) = Cyc8.zero) := by
+      (groverBitcoinMidstateOracle midstate target ψ).amp (hdr2, w) = Cyc8.zero) := by
   have hBen := QSuperpos.bennett_grover_phase_oracle_universal
-    (btcSha256dMidstateProg midstate) (fun reg => btcHashLtTarget reg.2.2.digest targetThreshold) ψ
+    (btcSha256dMidstateProg midstate) (fun reg => btcHashLeTarget reg.2.2.digest target) ψ
   unfold groverBitcoinMidstateOracle
   refine ⟨hBen.1, ?_, ?_⟩
   · intro hdr2
@@ -2663,7 +3025,7 @@ theorem grover_bitcoin_sha256d_midstate_oracle_universal
     rw [hFwd]
   · intro hdr2 w hw
     rw [hBen.2 (hdr2, w), hCleanInit hdr2 w hw]
-    cases btcHashLtTarget (execRevFwd (btcSha256dMidstateProg midstate) (hdr2, w)).2.2.digest targetThreshold <;>
+    cases btcHashLeTarget (execRevFwd (btcSha256dMidstateProg midstate) (hdr2, w)).2.2.digest target <;>
       simp [Cyc8.zero, Cyc8.neg]
 
 /-- Full 3-compression 80-byte Bitcoin header `SHA256d` register bank:
@@ -2825,32 +3187,34 @@ def btcSha256dFullHeaderProg : List (RevOp BtcFullHeaderReg) :=
     (fun s => s.2.2.2) (fun s w => (s.1, s.2.1, s.2.2.1, w))
     (fun _ _ => rfl) (fun _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl)
 
-/-- Complete 3-compression 80-byte Bitcoin Header `SHA256d` Grover PoW Phase Oracle. -/
-def groverBitcoinSha256dOracle (targetThreshold : Nat)
+/-- Complete 3-compression 80-byte Bitcoin Header `SHA256d` Grover PoW Phase Oracle
+    using the exact Bitcoin Core inclusive validity predicate `SHA256d(hdr1, hdr2) ≤ target` (`src/pow.cpp`). -/
+def groverBitcoinSha256dOracle (target : Nat)
     (ψ : QSuperpos BtcFullHeaderReg) : QSuperpos BtcFullHeaderReg :=
   QSuperpos.bennettPhaseOracle btcSha256dFullHeaderProg
-    (fun reg => btcHashLtTarget reg.2.2.2.digest targetThreshold) ψ
+    (fun reg => btcHashLeTarget reg.2.2.2.digest target) ψ
 
 /-- **MILESTONE 2E — Universal Full 80-Byte Bitcoin `SHA256d` PoW Grover Phase-Oracle Theorem
     (`grover_bitcoin_sha256d_oracle_universal`)**:
-    For EVERY PoW target threshold and EVERY `ℤ[ω][1/2]` superposition `ψ` over ALL `2^640`
+    For EVERY Bitcoin PoW target and EVERY `ℤ[ω][1/2]` superposition `ψ` over ALL `2^640`
     80-byte Bitcoin block headers `(hdr1, hdr2)` supported on clean work banks:
-    1. Applies exact PoW phase kickback `(-1)^{[SHA256d(hdr1, hdr2) < targetThreshold]}`;
+    1. Applies exact Bitcoin Core inclusive PoW phase kickback `(-1)^{[SHA256d(hdr1, hdr2) ≤ target]}`
+       (matching `src/pow.cpp`: `hash < target` → flip, `hash = target` → flip, `hash > target` → keep);
     2. Certifies **100% disentanglement and zero-restoration** of ALL Block-1, Block-2, and Outer-Block
        message-schedule, round (192 concrete 926-qubit rounds), digest, and ancilla registers! -/
 theorem grover_bitcoin_sha256d_oracle_universal
-    (targetThreshold : Nat) (ψ : QSuperpos BtcFullHeaderReg)
+    (target : Nat) (ψ : QSuperpos BtcFullHeaderReg)
     (hCleanInit : ∀ hdr w, w ≠ btcFullHeaderZeroWork → ψ.amp (hdr, w) = Cyc8.zero) :
-    (groverBitcoinSha256dOracle targetThreshold ψ).denomPow = ψ.denomPow ∧
+    (groverBitcoinSha256dOracle target ψ).denomPow = ψ.denomPow ∧
     (∀ hdr1 hdr2,
-      (groverBitcoinSha256dOracle targetThreshold ψ).amp ((hdr1, hdr2), btcFullHeaderZeroWork) =
-        if btcHashLtTarget (btcSha256dHeaderBV hdr1 hdr2) targetThreshold
+      (groverBitcoinSha256dOracle target ψ).amp ((hdr1, hdr2), btcFullHeaderZeroWork) =
+        if btcHashLeTarget (btcSha256dHeaderBV hdr1 hdr2) target
         then (ψ.amp ((hdr1, hdr2), btcFullHeaderZeroWork)).neg
         else ψ.amp ((hdr1, hdr2), btcFullHeaderZeroWork)) ∧
     (∀ hdr w, w ≠ btcFullHeaderZeroWork →
-      (groverBitcoinSha256dOracle targetThreshold ψ).amp (hdr, w) = Cyc8.zero) := by
+      (groverBitcoinSha256dOracle target ψ).amp (hdr, w) = Cyc8.zero) := by
   have hBen := QSuperpos.bennett_grover_phase_oracle_universal
-    btcSha256dFullHeaderProg (fun reg => btcHashLtTarget reg.2.2.2.digest targetThreshold) ψ
+    btcSha256dFullHeaderProg (fun reg => btcHashLeTarget reg.2.2.2.digest target) ψ
   unfold groverBitcoinSha256dOracle
   refine ⟨hBen.1, ?_, ?_⟩
   · intro hdr1 hdr2
@@ -2868,8 +3232,43 @@ theorem grover_bitcoin_sha256d_oracle_universal
     rw [hFwd]
   · intro hdr w hw
     rw [hBen.2 (hdr, w), hCleanInit hdr w hw]
-    cases btcHashLtTarget (execRevFwd btcSha256dFullHeaderProg (hdr, w)).2.2.2.digest targetThreshold <;>
+    cases btcHashLeTarget (execRevFwd btcSha256dFullHeaderProg (hdr, w)).2.2.2.digest target <;>
       simp [Cyc8.zero, Cyc8.neg]
+
+/-- **Explicit Three-Case Phase-Kickback Boundary Theorem** for `groverBitcoinSha256dOracle`:
+    certifies that for EVERY 80-byte header `(hdr1, hdr2)` and target `target`:
+    - `hash < target` applies `-1` phase flip;
+    - `hash = target` applies `-1` phase flip (matching Bitcoin Core `src/pow.cpp` inclusive `≤`);
+    - `hash > target` applies `+1` (unchanged) phase. -/
+theorem grover_bitcoin_sha256d_oracle_boundary_cases
+    (target : Nat) (ψ : QSuperpos BtcFullHeaderReg)
+    (hCleanInit : ∀ hdr w, w ≠ btcFullHeaderZeroWork → ψ.amp (hdr, w) = Cyc8.zero)
+    (hdr1 : Fin 16 → BitVec 32) (hdr2 : Fin 4 → BitVec 32) :
+    let hNat := btcHashToPoWNat (btcSha256dHeaderBV hdr1 hdr2)
+    let outAmp := (groverBitcoinSha256dOracle target ψ).amp ((hdr1, hdr2), btcFullHeaderZeroWork)
+    let inAmp := ψ.amp ((hdr1, hdr2), btcFullHeaderZeroWork)
+    (hNat < target → outAmp = inAmp.neg) ∧
+    (hNat = target → outAmp = inAmp.neg) ∧
+    (target < hNat → outAmp = inAmp) := by
+  intro hNat outAmp inAmp
+  have hOr := (grover_bitcoin_sha256d_oracle_universal target ψ hCleanInit).2.1 hdr1 hdr2
+  have hCases := btcHashLeTarget_three_cases (btcSha256dHeaderBV hdr1 hdr2) target
+  refine ⟨?_, ?_, ?_⟩
+  · intro hlt
+    change outAmp = inAmp.neg
+    dsimp only [outAmp, inAmp]
+    rw [hOr, hCases.1 hlt]
+    rfl
+  · intro heq
+    change outAmp = inAmp.neg
+    dsimp only [outAmp, inAmp]
+    rw [hOr, hCases.2.1 heq]
+    rfl
+  · intro hgt
+    change outAmp = inAmp
+    dsimp only [outAmp, inAmp]
+    rw [hOr, hCases.2.2 hgt]
+    rfl
 
 /-- Exact NIST `"abc"` & Bitcoin Genesis Block Header pure-kernel validation of `sha256CompressBV`
     and `btcSha256dHeaderBV` (including Bitcoin PoW threshold `genesisHash < genesisTarget`). -/
@@ -2998,18 +3397,43 @@ theorem sha256CompressBVFast_eq (iv : Sha256State) (M : Fin 16 → BitVec 32) :
   exact congrArg (Sha256State.add iv) (sha256RoundsBV_congr iv (fun t => (sha256ExpandList M).getD t 0#32) (sha256ScheduleWord M) 64 hW)
 
 theorem sha256_bv_nist_abc_and_genesis_certified :
+    let hGen := btcSha256dHeaderBV genesisHdr1BV genesisHdr2BV
+    let nGen := btcHashToPoWNat hGen
     sha256CompressBV sha256IV_bv nistAbcBlockBV =
       ⟨0xba7816bf#32, 0x8f01cfea#32, 0x414140de#32, 0x5dae2223#32,
        0xb00361a3#32, 0x96177a9c#32, 0xb410ff61#32, 0xf20015ad#32⟩ ∧
-    btcSha256dHeaderBV genesisHdr1BV genesisHdr2BV =
+    hGen =
       ⟨0x6fe28c0a#32, 0xb6f1b372#32, 0xc1a6a246#32, 0xae63f74f#32,
        0x931e8365#32, 0xe15a089c#32, 0x68d61900#32, 0x00000000#32⟩ ∧
-    btcHashLtTarget (btcSha256dHeaderBV genesisHdr1BV genesisHdr2BV) bitcoinGenesisTarget = true := by
-  unfold btcSha256dHeaderBV btcSha256dMidstateBV
-  rw [← sha256CompressBVFast_eq, ← sha256CompressBVFast_eq, ← sha256CompressBVFast_eq, ← sha256CompressBVFast_eq]
-  decide +kernel
+    btcHashLeTarget hGen bitcoinGenesisTarget = true ∧
+    btcHashLeTarget hGen nGen = true ∧
+    btcHashLtTarget hGen nGen = false ∧
+    btcHashLeTarget hGen (nGen - 1) = false := by
+  intro hGen nGen
+  have hAbc : sha256CompressBV sha256IV_bv nistAbcBlockBV =
+      ⟨0xba7816bf#32, 0x8f01cfea#32, 0x414140de#32, 0x5dae2223#32,
+       0xb00361a3#32, 0x96177a9c#32, 0xb410ff61#32, 0xf20015ad#32⟩ := by
+    rw [← sha256CompressBVFast_eq]
+    decide +kernel
+  have hGenEq : hGen =
+      ⟨0x6fe28c0a#32, 0xb6f1b372#32, 0xc1a6a246#32, 0xae63f74f#32,
+       0x931e8365#32, 0xe15a089c#32, 0x68d61900#32, 0x00000000#32⟩ := by
+    dsimp only [hGen]
+    unfold btcSha256dHeaderBV btcSha256dMidstateBV
+    rw [← sha256CompressBVFast_eq, ← sha256CompressBVFast_eq, ← sha256CompressBVFast_eq]
+    decide +kernel
+  refine ⟨hAbc, hGenEq, ?_, ?_, ?_, ?_⟩
+  · rw [hGenEq]; decide +kernel
+  · dsimp only [nGen]; rw [hGenEq]; decide +kernel
+  · dsimp only [nGen]; rw [hGenEq]; decide +kernel
+  · dsimp only [nGen]; rw [hGenEq]; decide +kernel
 
-/-- **MILESTONE 2F — Exact Grover Oracle Resource Rollups** (certified in Lean 4):
+/-- **MILESTONE 2F — Exact Conditional Grover Oracle Resource Rollup Identities**:
+    Certifies the exact arithmetic scaling identities conditioned on the stated 1-block
+    CSA-Gidney `SHA-256` baseline cost (`98,720 T`, `T-depth = 2,335`, from
+    `sha256_1block_csa_rollup_and_baselines`), clearly distinguished from the functional
+    and quantum verification of the published OpenQASM 2.0 circuits and from an
+    unconditional end-to-end compiled multi-block netlist gate count:
     - 1-block `SHA-256` forward: `98,720 T`, `T-depth = 2,335`;
       with `2×` Bennett mirror uncompute: **`197,440 T`, `T-depth = 4,670`**;
     - 2-compression fixed-midstate Bitcoin `SHA256d`:

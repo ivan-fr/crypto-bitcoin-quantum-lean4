@@ -44,9 +44,9 @@
 \email{b.ivan.fr@gmail.com}
 \thanks{ORCID: \href{https://orcid.org/0009-0004-4124-1465}{0009-0004-4124-1465}.
   Affiliation: Independent Researcher. All machine-checked Lean~4.37.0 proofs
-  (221 audited theorems), 42 executable OpenQASM~2.0 circuits, and independent
+  (232 audited theorems), 42 executable OpenQASM~2.0 circuits, and independent
   C99, Julia, and zero-float Python verifiers are archived in
-  \texttt{crypto-bitcoin-quantum-lean4} (\texttt{v1.2.0}).}
+  \texttt{crypto-bitcoin-quantum-lean4} (\texttt{v1.2.1}).}
 
 \subjclass[2020]{Primary 81P68, 94A60; Secondary 68V15, 11T71, 81P73}
 \keywords{Bitcoin quantum cryptanalysis, SHA-256, RIPEMD-160, \texttt{secp256k1},
@@ -57,7 +57,7 @@
 
 \begin{abstract}
 We present a self-contained, pure-kernel Lean~4.37.0 formalization (zero Mathlib
-dependencies, 221 audited theorems, strictly standard Lean axioms) paired with
+dependencies, 232 audited theorems, strictly standard Lean axioms) paired with
 42 executable OpenQASM~2.0 circuits (zero stubbed gates) and three independent
 zero-float external verifiers (strict C99, pure-stdlib Julia, and AST-audited
 integer/rational Python, with 18/18 automated negative tamper tests) certifying
@@ -86,11 +86,13 @@ stack:
     $\mathrm{CNOT}=5{,}658$, $\mathrm{Meas}=62$) for \emph{all} $2^{320}$
     inputs $\times$ \emph{all} $2^{62}$ measurement branches ($2^{382}$ pairs)
     with zero leaked ancillas. Chaining this certified round with 0-ancilla
-    $\sigma_0/\sigma_1$ schedule expansion and LIFO Bennett mirror
-    uncomputation, we universally certify complete 64-round SHA-256 ($2^{512}$
-    blocks) and 2-/3-compression Bitcoin \texttt{SHA256d} Grover phase oracles
-    over $\Z[\omega][1/2]$ superpositions with 100\% disentanglement and
-    zero-restoration of every intermediate register.
+    $\sigma_0/\sigma_1$ schedule expansion, a universally certified 256-bit
+    Gidney inclusive PoW comparator ($\mathrm{hash} \le T$, matching Bitcoin
+    Core \texttt{src/pow.cpp} with zero extra $T$-gates or ancillas), and LIFO
+    Bennett mirror uncomputation, we universally certify complete 64-round
+    SHA-256 ($2^{512}$ blocks) and 2-/3-compression Bitcoin \texttt{SHA256d}
+    Grover phase oracles over $\Z[\omega][1/2]$ superpositions with 100\%
+    disentanglement and zero-restoration of every intermediate register.
   \item \emph{Canonical-NAF \texttt{secp256k1} arithmetic:} Using
     $c = 2^{32} + 977 = 2^{32} + 2^{10} - 2^6 + 2^4 + 1$ (weight 5 vs.\ 7), we
     prove universal 2-stage $Z \bmod p$ reduction ($Z < p^2$), \texttt{AddModP},
@@ -101,15 +103,17 @@ stack:
   \item \emph{Conditional qLDPC accounting and Machin Grover bounds:}
     For Babbush--Zalcman--Gidney (2026) low-gate \texttt{secp256k1} Shor
     ($1{,}450$ logical qubits, $70\text{M}$ Toffolis), Lean~4 certifies exact
-    rational accounting identities of conditional $w=6$ qLDPC projections (not
-    physical feasibility): $21.00\times$--$63.00\times$ memory compression vs.\
+    zero-float arithmetic identities conditioned on stated architectural and
+    physical baseline costs (factory cost, cycle time, surgery buffer, and
+    code rate), distinct from unconditional end-to-end physical hardware
+    certification: $21.00\times$--$63.00\times$ memory compression vs.\
     surface $d=21$, conditional 24-hour projections of $45{,}870$
     ($[[210,30,10]]$) or $84{,}696$ ($[[192,12,14]]$) contingent on unproven
     $p_{\mathrm{phys}} \le 10^{-4}$, non-planar connectivity, and real-time
     BP-OSD decoding, and $85.4\%$ factory dominance ($180{,}000 / 210{,}870$)
     in 10-minute mempool regimes. An exact Machin $\pi/4$ enclosure certifies
     $\lfloor(\pi/4)2^{40}\rfloor = 863{,}554{,}413{,}089$ ($127.79$ serial
-    years/block; $4.52 \times 10^{13}$ miners for $600\,\text{s}$) and
+    years; $4.52 \times 10^{13}$ miners for $600\,\text{s}$) and
     $\lfloor(\pi/4)2^{80}\rfloor =
     949{,}488{,}118{,}409{,}084{,}645{,}196{,}998$ ($>2^{97}\,T$-gates for
     unspent \texttt{HASH160}), confirming Bitcoin is not at near-term physical
@@ -143,7 +147,7 @@ at the AST level on large widths, or exported with non-executable placeholder
 uncomputation gates. In this work we eliminate those verification gaps by
 delivering a \emph{pure-kernel Lean~4.37.0} formalization (zero Mathlib
 dependencies, zero \texttt{sorry}, \texttt{axiom}, \texttt{native\_decide}, or
-\texttt{bv\_decide}, with 221 audited theorems) synchronized three-way with 42
+\texttt{bv\_decide}, with 232 audited theorems) synchronized three-way with 42
 executable OpenQASM~2.0 circuits---every single one functionally verified---and
 three independent zero-float verifiers (strict C99, pure-stdlib Julia, and
 AST-verified integer/rational Python) plus an 18-case automated negative tamper
@@ -192,11 +196,13 @@ Our four certified contributions and their exact scope boundaries are:
     Montgomery or windowed point-addition schedules; our NAF-CSA gadgets
     accelerate standard-domain modular primitives.
   \item \textbf{Conditional rational qLDPC accounting model and Machin-certified
-    Grover bounds (Section~\ref{sec:qldpc}):} Lean~4 formally certifies the
-    exact zero-float \emph{arithmetic accounting identities} of the resource
-    model and the exact Machin rational enclosure of $\pi/4$; it does
-    \emph{not} prove physical feasibility of constructing a fault-tolerant
-    quantum computer or executing an attack within projected wall-clock times.
+    Grover bounds (Section~\ref{sec:qldpc}):} Lean~4 formally certifies
+    \emph{exact zero-float arithmetic identities conditioned on stated
+    architectural and physical baseline costs} (magic-state factory footprint,
+    cycle/$T$-layer time, surgery overhead, and code rate) together with the
+    exact Machin rational enclosure of $\pi/4$; these conditional resource
+    identities are explicitly distinguished from functional circuit verification
+    and from an unconditional end-to-end physical hardware certification.
     Every qLDPC qubit count is a conditional architectural projection requiring
     unproven physical assumptions ($p_{\mathrm{phys}} \le 10^{-4}$ for
     $d \in [9,16]$ or scaling $w=6$ families to $d \ge 21$--$25$, non-planar
@@ -443,12 +449,53 @@ mirror inverse. Then:
     as well as 3-compression 80-byte Bitcoin headers ($192$ concrete 926-qubit
     rounds over all $2^{640}$ headers;
     \texttt{grover\_\allowbreak bitcoin\_\allowbreak sha256d\_\allowbreak oracle\_\allowbreak universal})
-    certifies exact PoW phase kickback
-    $(-1)^{[\mathrm{SHA256d}(\mathrm{hdr}) < T_{\mathrm{target}}]}$ with
-    complete disentanglement and zero-restoration of every Block-1, Block-2,
-    Outer-Block, schedule, round, and ancilla register.
+    certifies exact Bitcoin Core inclusive PoW phase kickback
+    $(-1)^{[\mathrm{SHA256d}(\mathrm{hdr}) \le T_{\mathrm{target}}]}$
+    (accepting both $\mathrm{hash} < T_{\mathrm{target}}$ and exact boundary
+    equality $\mathrm{hash} = T_{\mathrm{target}}$, and rejecting
+    $\mathrm{hash} > T_{\mathrm{target}}$, certified explicitly in
+    \texttt{grover\_\allowbreak bitcoin\_\allowbreak sha256d\_\allowbreak oracle\_\allowbreak boundary\_\allowbreak cases})
+    with complete disentanglement and zero-restoration of every Block-1,
+    Block-2, Outer-Block, schedule, round, and ancilla register.
+  \item \emph{Concrete 256-bit Bitcoin Core inclusive PoW Gidney comparator
+    with zero $T$-overhead:} Using the exact identity
+    $\mathrm{hash} \le T \iff \neg(T < \mathrm{hash})$
+    (\texttt{pow\_\allowbreak valid\_\allowbreak iff\_\allowbreak not\_\allowbreak gt}),
+    the concrete $(n+1)$-bit Gidney comparator
+    \texttt{gidney\allowbreak Comparator\allowbreak LeOps} computes
+    $(\neg T) + \mathrm{hash}$ and applies a single Clifford $X$ gate to the
+    carry-out qubit (zero extra $T$-gates, $T$-depth, or ancillas relative to
+    strict $<$, proved in
+    \texttt{gidney\_\allowbreak comparator\_\allowbreak le\_\allowbreak zero\_\allowbreak t\_\allowbreak overhead}).
+    Instantiated at $n=256$
+    (\texttt{gidney\_\allowbreak comparator\_\allowbreak le\_\allowbreak 256\_\allowbreak bitcoin\_\allowbreak pow\_\allowbreak universal}
+    and \texttt{gidney\_\allowbreak comparator\_\allowbreak le\_\allowbreak 256\_\allowbreak quantum\_\allowbreak universal}),
+    it is certified universally over all $2^{512}$ pairs $(\mathrm{digest}, T)$
+    and all $2^{256}$ measurement branches ($2^{768}$ combinations) with Born
+    probability $2^{-256}$ per branch, exact $+1$ phase, and zero leaked
+    ancillas.
 \end{enumerate}
 \end{theorem}
+
+\begin{remark}[Bitcoin Core Inclusive PoW (\texttt{v1.2.0} $<$ $\to$ \texttt{v1.2.1} $\le$)]\label{rem:pow_inclusive}
+Bitcoin Core's \texttt{Check\allowbreak Proof\allowbreak Of\allowbreak WorkImpl}
+(\texttt{src/pow.cpp}) checks
+\texttt{UintTo\allowbreak Arith256(hash) > bnTarget} and rejects only strict
+excess, so exact equality $\mathrm{hash} = T_{\mathrm{target}}$ is \emph{valid}.
+Release \texttt{v1.2.0} used an exclusive threshold predicate
+(\texttt{btc\allowbreak Hash\allowbreak Lt\allowbreak Target}, $<$), which
+agreed with Bitcoin Core on the Genesis header (strictly below target) but
+differed at the boundary $\mathrm{hash} = T_{\mathrm{target}}$. Release
+\texttt{v1.2.1} aligns both Bitcoin \texttt{SHA256d} Grover phase oracles to
+the exact inclusive predicate
+\texttt{btc\allowbreak Hash\allowbreak Le\allowbreak Target} ($\le$), proves
+all three cases (\texttt{pow\_\allowbreak valid\_\allowbreak lt},
+\texttt{pow\_\allowbreak valid\_\allowbreak eq},
+\texttt{pow\_\allowbreak valid\_\allowbreak gt}), verifies the concrete
+Genesis boundary trio ($<$, $=$, $>$) across Lean~4, C99, Julia, and Python,
+and retains \texttt{btc\allowbreak Hash\allowbreak Lt\allowbreak Target} solely
+to contrast the boundary case explicitly.
+\end{remark}
 
 \begin{table}[t]
 \centering
@@ -521,7 +568,10 @@ a 33-byte compressed public key. For 2-compression fixed-midstate Bitcoin
 $197{,}440\,T$ at $T\text{-depth}=4{,}670$, while full $2\times$ Bennett mirror
 uncomputation uses $394{,}880\,T$ at $T\text{-depth}=9{,}340$ (and
 $592{,}320\,T$ / $T\text{-depth}=14{,}010$ for full 3-compression 80-byte
-headers, certified in \texttt{grover\_oracle\_resource\_rollups}).
+headers, certified as exact arithmetic rollup identities conditioned on the
+stated 1-block baseline in \texttt{grover\_\allowbreak oracle\_\allowbreak resource\_\allowbreak rollups}---a
+distinct result from the functional and quantum verification of the published
+OpenQASM~2.0 circuits above).
 
 \begin{figure}[t]
   \centering
@@ -628,14 +678,19 @@ magic-state throughput is parameterized via $15{,}000$-qubit Toffoli factories
 (1 factory for a 24-hour offline exposed-key scenario; 12 parallel factories =
 $180{,}000$ qubits for a 10-minute Bitcoin mempool scenario).
 
-\begin{remark}[Accounting Identities vs.\ Physical Feasibility]\label{rem:accounting}
-Lean~4 formally certifies the \emph{exact zero-float algebraic and arithmetic
-accounting identities} of this resource model (and the exact Machin rational
-enclosure of $\pi/4$), \emph{not} the physical feasibility of constructing a
-fault-tolerant quantum computer or executing an attack within projected
-wall-clock times. Every qLDPC physical-qubit figure in Table~\ref{tab:qldpc} is
-a \emph{conditional architectural projection} contingent on unproven physical
-assumptions: (i)~physical gate error rates $p_{\mathrm{phys}} \le 10^{-4}$ so
+\begin{remark}[Conditional Resource Accounting vs.\ Physical Certification]\label{rem:accounting}
+Lean~4 formally certifies \emph{exact zero-float arithmetic identities
+conditioned on stated architectural and physical baseline costs}---namely the
+magic-state factory footprint ($15{,}000$ physical qubits per factory),
+cycle/$T$-layer time ($1\,\mu\text{s}$), $+50\%$ surgery buffer, code rate
+$k/n$, and stated 1-block SHA-256 baseline cost---together with the exact
+Machin rational enclosure of $\pi/4$. These conditional accounting theorems are
+clearly distinguished both from functional circuit verification and from an
+unconditional end-to-end physical hardware certification; they do \emph{not}
+prove the physical feasibility of constructing a fault-tolerant quantum computer
+or executing an attack within projected wall-clock times. Every qLDPC
+physical-qubit figure in Table~\ref{tab:qldpc} is a \emph{conditional
+architectural projection} contingent on unproven physical assumptions: (i)~physical gate error rates $p_{\mathrm{phys}} \le 10^{-4}$ so
 that $d \in [9,16]$ reaches logical error rates $\sim 10^{-11}$/cycle (or
 scaling $w=6$ families to $d \ge 21$--$25$ at $p_{\mathrm{phys}} = 10^{-3}$),
 (ii)~non-planar qubit connectivity, (iii)~microsecond real-time BP-OSD
@@ -749,7 +804,7 @@ independently re-checked by four distinct toolchains in continuous integration:
   \item \textbf{Pure-Kernel Lean~4.37.0 (\texttt{BtcQuantum/*}):} Zero Mathlib
     and zero compiler warnings, with no \texttt{sorry}, \texttt{admit},
     \texttt{axiom}, \texttt{native\_decide}, or \texttt{bv\_decide}. The audit
-    file \texttt{BtcQuantum/Audit.lean} checks all 221 theorems with a
+    file \texttt{BtcQuantum/Audit.lean} checks all 232 theorems with a
     multi-line \texttt{\#print axioms} parser, confirming strict dependence on
     \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.
   \item \textbf{Strict C99 (\texttt{-std=c99 -O2 -Wall -Wextra -Werror}):}
@@ -791,15 +846,16 @@ independently re-checked by four distinct toolchains in continuous integration:
 \section{Conclusion}\label{sec:conclusion}
 
 We have delivered a self-contained pure-kernel Lean~4.37.0 certification
-(221 audited theorems, zero Mathlib) synchronized with 42 functionally verified
+(232 audited theorems, zero Mathlib) synchronized with 42 functionally verified
 OpenQASM~2.0 circuits and three independent zero-float verifiers covering
 constructive 0-ancilla SHA-256 linear layers, universal $\Z[\omega][1/2]$
 certification of the concrete 926-qubit SHA-256 round ($2^{320} \times 2^{62}$
-input-branch pairs), complete reversible 64-round SHA-256 and Bitcoin
-\texttt{SHA256d} Bennett Grover phase oracles with universal disentanglement
-and zero-restoration, universal canonical-NAF \texttt{secp256k1} modular
-arithmetic, and exact conditional qLDPC / Machin-certified Grover accounting
-bounds. Future work includes direct head-to-head evaluation of our constructive
+input-branch pairs), a concrete 256-bit Bitcoin Core inclusive PoW
+($\mathrm{hash} \le T$) Gidney comparator with zero $T$-overhead, complete
+reversible 64-round SHA-256 and Bitcoin \texttt{SHA256d} Bennett Grover phase
+oracles with universal disentanglement and zero-restoration, universal
+canonical-NAF \texttt{secp256k1} modular arithmetic, and exact conditional
+qLDPC / Machin-certified Grover accounting identities. Future work includes direct head-to-head evaluation of our constructive
 linear circuits against 2026 CNOT synthesis and lower-bound frameworks such as
 LOWER~\cite{lower2026}, and extending full-circuit OpenQASM~2.0 synthesis to
 end-to-end \texttt{secp256k1} point-addition schedules.

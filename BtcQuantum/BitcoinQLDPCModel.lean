@@ -10,14 +10,17 @@ codes (`[[154,22,9]]`, `[[210,30,10]]`, `[[192,12,14]]`, `[[210,10,16]]`),
 together with exact Machin-certified `π/4` rational enclosures for Grover PoW
 (`D = 2^80`) and unspent `HASH160` lower bounds.
 
-**Scope Note:** Lean 4 formally certifies the exact algebraic and arithmetic
-accounting identities of this resource model (and the exact Machin rational
-enclosure of `π/4`). It does **not** prove physical feasibility of building a
-fault-tolerant quantum computer or executing an attack within projected
+**Scope Note:** Lean 4 formally certifies **exact zero-float arithmetic identities
+conditioned on stated architectural and physical baseline costs** (factory cost
+`15,000` physical qubits, `1 μs` cycle/`T`-layer time, `+50%` surgery buffer, and
+code rate `k/n`) together with the exact Machin rational enclosure of `π/4`,
+clearly distinguished from functional circuit verification and from an unconditional
+end-to-end physical hardware certification. It does **not** prove physical feasibility
+of building a fault-tolerant quantum computer or executing an attack within projected
 wall-clock times; all qLDPC physical-qubit figures are conditional architectural
 projections contingent on unproven physical error rates (`p_phys ≤ 10^-4` for
-`d ∈ [9,16]` or scaling `w = 6` families to `d ≥ 21–25`), non-planar
-connectivity, microsecond real-time BP-OSD decoding, and magic-state routing.
+`d ∈ [9,16]` or scaling `w = 6` families to `d ≥ 21–25`), non-planar connectivity,
+microsecond real-time BP-OSD decoding, and magic-state routing.
 -/
 
 namespace BtcQuantum

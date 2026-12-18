@@ -3,8 +3,8 @@ import BtcQuantum.Main
 /-!
 # BtcQuantum.Audit
 
-Machine-checked `#print axioms` audit across all 221 core theorems in
-`crypto-bitcoin-quantum-lean4` (`v1.2.0`). Every theorem MUST depend strictly
+Machine-checked `#print axioms` audit across all 232 core theorems in
+`crypto-bitcoin-quantum-lean4` (`v1.2.1`). Every theorem MUST depend strictly
 on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or none.
 -/
 
@@ -177,7 +177,7 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.sha256_round_csa_td1_quantum_abc_all_2pow62_branches
 #print axioms BtcQuantum.sha256_round_csa_td1_quantum_genesis_all_2pow62_branches
 
--- 8b. UniversalSha256Oracle (27 theorems: concrete 926-q ∀ 2^320 × 2^62 & reversible 64-rnd/SHA256d Grover oracles)
+-- 8b. UniversalSha256Oracle (38 theorems: concrete 926-q ∀ 2^320 × 2^62, 256-bit Bitcoin Core PoW ≤ comparator & Grover oracles)
 #print axioms BtcQuantum.stepBitmask_frame
 #print axioms BtcQuantum.runBitmask_frame
 #print axioms BtcQuantum.stepBitmask_embed
@@ -193,6 +193,16 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.runBitmask_emitCpa32_universal
 #print axioms BtcQuantum.sha256_round_csa_td1_concrete_universal
 #print axioms BtcQuantum.sha256_round_csa_td1_quantum_universal_all_2pow320_x_2pow62
+#print axioms BtcQuantum.pow_valid_lt
+#print axioms BtcQuantum.pow_valid_eq
+#print axioms BtcQuantum.pow_valid_gt
+#print axioms BtcQuantum.pow_valid_iff_not_gt
+#print axioms BtcQuantum.btcHashToPoWNat_lt_pow256
+#print axioms BtcQuantum.btcHashLeTarget_three_cases
+#print axioms BtcQuantum.gidney_comparator_le_zero_t_overhead
+#print axioms BtcQuantum.gidney_comparator_le_universal
+#print axioms BtcQuantum.gidney_comparator_le_256_bitcoin_pow_universal
+#print axioms BtcQuantum.gidney_comparator_le_256_quantum_universal
 #print axioms BtcQuantum.bennett_mirror_exact_cancel
 #print axioms BtcQuantum.bennett_mirror_exact_cancel_right
 #print axioms BtcQuantum.QSuperpos.bennett_grover_phase_oracle_universal
@@ -202,6 +212,7 @@ on standard Lean 4.37.0 axioms (`propext`, `Classical.choice`, `Quot.sound`) or 
 #print axioms BtcQuantum.grover_sha256_phase_oracle_universal
 #print axioms BtcQuantum.grover_bitcoin_sha256d_midstate_oracle_universal
 #print axioms BtcQuantum.grover_bitcoin_sha256d_oracle_universal
+#print axioms BtcQuantum.grover_bitcoin_sha256d_oracle_boundary_cases
 #print axioms BtcQuantum.sha256CompressBVFast_eq
 #print axioms BtcQuantum.sha256_bv_nist_abc_and_genesis_certified
 #print axioms BtcQuantum.grover_oracle_resource_rollups

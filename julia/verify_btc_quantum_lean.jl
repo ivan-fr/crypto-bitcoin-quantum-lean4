@@ -1,5 +1,5 @@
 #!/usr/bin/env julia
-# Independent Pure-Stdlib Julia Verifier for crypto-bitcoin-quantum-lean4 (v1.1.0)
+# Independent Pure-Stdlib Julia Verifier for crypto-bitcoin-quantum-lean4 (v1.2.1)
 # Zero external packages, zero JSON dependencies: parses BtcQuantum/Records/*.lean
 # and large OpenQASM 2.0 circuits directly.
 
@@ -545,13 +545,22 @@ function verify_large_qasm_functional()
     @assert bytes_to_hex(sha256_via_qasm(Vector{UInt8}(codeunits("abc")))) ==
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     hdr = hex_to_bytes("01000000" * "00"^32 * "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a" * "29ab5f49ffff001d1dac2b7c")
-    @assert bytes_to_hex(reverse(sha256_via_qasm(sha256_via_qasm(hdr)))) ==
-            "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
-    println("[PASS] Pure-Julia functional simulation of W=96/95 mod32 adders & 926-qubit 64-round SHA-256 ('abc' + Bitcoin Genesis + Bennett mirror uncompute) verified.")
+    gen_hash_be = bytes_to_hex(reverse(sha256_via_qasm(sha256_via_qasm(hdr))))
+    @assert gen_hash_be == "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
+    # Bitcoin Core src/pow.cpp inclusive PoW validity (hash <= target) & swapped-input carry-out !(carry((~target) + hash))
+    two256 = BigInt(1) << 256
+    pow_le_swap(h::BigInt, t::BigInt) = (((two256 - 1 - t) + h) >> 256) == 0
+    h_gen = parse(BigInt, gen_hash_be; base=16)
+    t_gen = BigInt(0xffff) << 208
+    @assert (h_gen <= t_gen) == true && pow_le_swap(h_gen, t_gen) == true
+    @assert (h_gen <= h_gen) == true && pow_le_swap(h_gen, h_gen) == true && (h_gen < h_gen) == false
+    @assert (h_gen <= h_gen - 1) == false && pow_le_swap(h_gen, h_gen - 1) == false
+    @assert pow_le_swap(two256 - 1, two256 - 1) == true
+    println("[PASS] Pure-Julia functional simulation of W=96/95 mod32 adders, 926-qubit 64-round SHA-256 ('abc' + Genesis + Bennett mirror), and Bitcoin Core inclusive PoW (<=) verified.")
 end
 
 function main()
-    println("=== Independent Pure-Stdlib Julia Verifier (v1.2.0, Zero JSON, Zero External Packages) ===")
+    println("=== Independent Pure-Stdlib Julia Verifier (v1.2.1, Zero JSON, Zero External Packages) ===")
     verify_linear_lean_records()
     verify_bitcoin_hashes()
     verify_secp256k1_naf()
